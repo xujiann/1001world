@@ -62,6 +62,8 @@ export async function netVisit(iid) {
 export function netEvent(type, meta) {
   try {
     if (!NET_URL || !NET_KEY) return;
+    if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     fetch(NET_URL + '/rest/v1/events', {
       method: 'POST', keepalive: true,
       headers: { apikey: NET_KEY, Authorization: 'Bearer ' + NET_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },

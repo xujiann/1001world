@@ -2928,7 +2928,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd4ee);
 scene.fog = new THREE.Fog(0x86c3e8, 560, 2600);
 const camera = new THREE.PerspectiveCamera(58, 1, .1, 9500);
-let composer = null, bokehPass = null, gtaoPass = null, gradePass9 = null, godPass9 = null, photoPass9 = null, bloomPass9 = null, quality = 2;
+let composer = null, bokehPass = null, gtaoPass = null, gtaoAutoOff9 = false, gradePass9 = null, godPass9 = null, photoPass9 = null, bloomPass9 = null, quality = 2;
+const nearP9 = (cx, cz, r) => (player.position.x - cx) ** 2 + (player.position.z - cz) ** 2 < r * r;
 let sceneRT9 = null, depthTex9 = null, airPass9 = null, blitScene9 = null, blitCam9 = null;   // 🌫️ 深度管线
 let stylePass9 = null;
 /* 🎨 三套视觉风格:同一管线,不同作者取向(U 键切换,存档持久;默认 clean 写实 PBR 无墨线) */
@@ -14292,7 +14293,7 @@ function syncFarView() {
   if (far9 === farMode) return;
   farMode = far9;
   setPR();
-  if (gtaoPass) gtaoPass.enabled = !far9 && quality >= 2;
+  if (gtaoPass) gtaoPass.enabled = !far9 && quality >= 2 && !gtaoAutoOff9;
 }
 /* 鲸鸣:低频滑音 */
 function whaleCall() {
@@ -15265,16 +15266,16 @@ function loop() {
   if (actx) spatialAudio9.update(actx, camera, player.position);
   cinematic9.update(dt, camera, Math.hypot(moveVx9, moveVz9), pMoving, modalOpen, typeof bokehPass !== 'undefined' ? bokehPass : null);
   weenie9.update(t, dt);
-  cityTraffic9.update(dt, curDA);
-  cityTowers9.update(t, curDA);
-  arrakis9.update(t);
+  if (nearP9(UNJ.x, UNJ.z, 420)) { cityTraffic9.update(dt, curDA); cityTowers9.update(t, curDA); }
+  if (nearP9(ARRAKIS.x, ARRAKIS.z, 360)) arrakis9.update(t);
   oceanWhales9.update(t);
-  skyCityFX9.update(t, dt);
+  if (nearP9(SKY.x, SKY.z, 360) || player.position.y > 90) skyCityFX9.update(t, dt);
   coastalBirds9.update(t, dt);
   oceanMarine9.update(t, dt);
   airportSys9.update(t, dt);
-  suoStadium9.update(t);
-  if (alexLib9) alexLib9.update(t);
+  if (nearP9(SUO.x, SUO.z, 320)) suoStadium9.update(t);
+  if (alexLib9 && nearP9(60, -204, 240)) alexLib9.update(t);
+  if (typeof aaaPerf9 !== 'undefined' && aaaPerf9) aaaPerf9.update(dt);
   worldTour9.update(dt);
   biomeMood9.update(t, dt, player.position, skyCol, scene.fog, typeof bloomPass9 !== 'undefined' ? bloomPass9 : null, b => toast(b.msg));
 
@@ -16040,11 +16041,11 @@ function loop() {
     } else spray.material.opacity = 0;
   }
   /* 飞毯航线(巴格达 → 收藏之岛) */
-  if (b612Ast9) b612Ast9.update(t);
-  if (mars9) mars9.update(t);
-  if (shjUpgrade9) shjUpgrade9.update(t);
-  if (typeof darwin9 !== 'undefined' && darwin9) darwin9.update(t);
-  if (typeof dgy9 !== 'undefined' && dgy9) dgy9.update(t);
+  if (b612Ast9 && (player.position.y > 160 || nearP9(B612.x, B612.z, 360))) b612Ast9.update(t);
+  if (mars9 && (player.position.y > 160 || nearP9(MARS.x, MARS.z, 420))) mars9.update(t);
+  if (shjUpgrade9 && nearP9(SHJ.x, SHJ.z, 320)) shjUpgrade9.update(t);
+  if (typeof darwin9 !== 'undefined' && darwin9 && (nearP9(DARWIN.x, DARWIN.z, 320) || nearP9(-18, 28, 220))) darwin9.update(t);
+  if (typeof dgy9 !== 'undefined' && dgy9 && nearP9(DGY.x, DGY.z, 300)) dgy9.update(t);
   if (flight && flight.rocket) {   // 🚀 SpaceX 星际穿梭火箭航线（地球 ↔ B-612 ↔ 火星）
     flight.t += dt;
     const k2 = Math.min(1, flight.t / flight.dur), e2 = k2 * k2 * (3 - 2 * k2);
@@ -16545,10 +16546,11 @@ function loop() {
   bucketT -= dt;
   if (bucketT <= 0) {
     bucketT = .5;
-    if (!diving) for (const b of BUCKETS) b.g.visible = ((player.position.x - b.x) ** 2 + (player.position.z - b.z) ** 2) < 1210000;   // 1100²
+    if (!diving) for (const b of BUCKETS) b.g.visible = ((player.position.x - b.x) ** 2 + (player.position.z - b.z) ** 2) < 810000;   // 900²
     cullLights();   // 💡 灯光同频剔除
-    for (const ch of TCHUNKS) {   // 🏔️ 地形 LOD 换档(近满档,中 1/4,远 1/25 三角形)
+    for (const ch of TCHUNKS) {   // 🏔️ 地形 LOD 换档(近满档,中 1/4,远 1/25 三角形) + 远距剔除
       const d9 = Math.hypot(ch.userData.ccx - player.position.x, ch.userData.ccz - player.position.z);
+      if (!diving && earthIntro9.t <= 0 && camera.position.y <= 195 && player.position.y <= 190) ch.visible = d9 < 2200;
       const l9 = d9 < 480 ? 0 : d9 < 1050 ? 1 : 2;
       if (ch.userData.lod !== l9) { ch.userData.lod = l9; ch.geometry = ch.userData.lods[l9]; }
     }
@@ -16565,6 +16567,7 @@ function loop() {
       window.__perfEl9.innerHTML = fps.toFixed(0) + ' fps · ' + ri9.calls + ' calls · ' + (ri9.triangles / 1000).toFixed(0) + 'k△ · LOD ' + TCHUNKS.filter(c9 => c9.userData.lod === 0).length + '/' + TCHUNKS.filter(c9 => c9.userData.lod === 1).length + '/' + TCHUNKS.filter(c9 => c9.userData.lod === 2).length
         + '<br>Q' + quality + ' pr' + prScale.toFixed(2) + ' · prog ' + prog9 + ' · geo ' + mem9.geometries + ' tex ' + mem9.textures + ' · heap ' + heap9;
     }
+    if (fps < 36 && !gtaoAutoOff9) { gtaoAutoOff9 = true; if (gtaoPass) gtaoPass.enabled = false; }
     if (fps < 20 && quality > 0 && prScale <= .85) { quality--; applyQuality(); toast('🖥️ 帧率偏低,已自动降到' + ['低画质', '中画质'][quality] + '(G 键可手动调)'); }   // 先降像素比,仍卡再降画质档
     if (fps < 27 && prScale > .85) {
       prScale = Math.max(.85, prScale - .25);
