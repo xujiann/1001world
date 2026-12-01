@@ -3024,14 +3024,44 @@ export function buildDarwinIsland9(scene, DARWIN, heightFn) {
     finches.push({ g: fg, wL, wR, ph: i * 1.05, r: 8 + (i % 3) * 3.5, yOff: 10 + (i % 2) * 2.5 });
   }
 
-  // 5. 海岸玄武岩与海鬣蜥 (3 只伏在黑岩晒太阳)
+  // 5. 海岸玄武岩与海鬣蜥 (3 只伏在黑岩晒太阳，自动升级为 rock1.glb 真实火山岩)
+  const darwinRockAnchors = [];
   for (let i = 0; i < 3; i++) {
     const ix = dx - 28 + i * 12, iz = dz + 56 + (i % 2) * 6, ih = heightFn(ix, iz);
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 0), rockM);
     rock.scale.set(1.3, 0.55, 1.1); rock.position.set(ix, ih + 0.3, iz); grp.add(rock);
+    darwinRockAnchors.push({ x: ix, y: ih + 0.2, z: iz, fallback: rock });
     const ig = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.1, 6, 8), new THREE.MeshStandardMaterial({ color: 0x2b332c, roughness: 0.75 }));
     ig.rotation.z = Math.PI / 2; ig.position.set(ix, ih + 1.05, iz); grp.add(ig);
   }
+  const glbMixers = [];
+  const dLoader = new GLTFLoader();
+  dLoader.load('./assets/models/rock1.glb', gltf => {
+    if (!gltf.scene) return;
+    darwinRockAnchors.forEach((a, idx) => {
+      const rm = gltf.scene.clone(true);
+      rm.scale.setScalar(1.35);
+      rm.position.set(a.x, a.y, a.z);
+      rm.rotation.y = idx * 1.4;
+      rm.traverse(o => { if (o.isMesh) { o.material = rockM; o.castShadow = true; o.receiveShadow = true; } });
+      a.fallback.visible = false;
+      grp.add(rm);
+    });
+  }, undefined, () => {});
+  dLoader.load('./assets/models/Parrot.glb', gltf => {
+    if (!gltf.scene) return;
+    finches.forEach((fc, idx) => {
+      const pm = SkeletonUtils.clone(gltf.scene);
+      pm.scale.setScalar(0.018);
+      fc.g.children.forEach(c => { c.visible = false; });
+      fc.g.add(pm);
+      if (gltf.animations && gltf.animations[0]) {
+        const mx = new THREE.AnimationMixer(pm);
+        mx.clipAction(gltf.animations[0]).startAt(idx * 0.2).play();
+        glbMixers.push(mx);
+      }
+    });
+  }, undefined, () => {});
 
   // 6. 80天环游起点·热气球（停靠收藏之岛圆枢西侧 -18, 28）
   const balloon = new THREE.Group();
@@ -3048,7 +3078,8 @@ export function buildDarwinIsland9(scene, DARWIN, heightFn) {
   scene.add(grp);
   return {
     grp,
-    update(t) {
+    update(t, dt = 0.016) {
+      for (const mx of glbMixers) mx.update(dt);
       beagle.position.y = 0.2 + Math.sin(t * 1.1) * 0.28;
       beagle.rotation.z = Math.sin(t * 0.9) * 0.04;
       tortoises.forEach(tc => {
@@ -3488,4 +3519,93 @@ export function buildYuanmingyuan9(scene, YMY, heightFn) {
       });
     }
   };
+}
+
+export function upgradeScenePBR9(scene, extraMixers = []) {
+  const tl = new THREE.TextureLoader();
+  const loadRep = (url, rx, ry) => {
+    const tx = tl.load(url);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    tx.repeat.set(rx, ry);
+    return tx;
+  };
+  const brickBump = loadRep('./assets/textures/brick_bump.jpg', 3, 3);
+  const brickRough = loadRep('./assets/textures/brick_roughness.jpg', 3, 3);
+  const dirtNrm = loadRep('./assets/textures/dirt_normal.jpg', 4, 4);
+
+  // 程序化琉璃瓦楞凹凸 + 木纹法线
+  const mkTileTex = () => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    for (let y = 0; y < 128; y++) {
+      for (let x = 0; x < 128; x++) {
+        const v = Math.floor(128 + Math.sin(x * 0.49) * 85 + Math.cos(y * 0.35) * 35);
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(6, 6);
+    return tx;
+  };
+  const tileBump = mkTileTex();
+
+  const seenMats = new Set();
+  scene.traverse(obj => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach(m => {
+      if (!m || seenMats.has(m)) return;
+      seenMats.add(m);
+      if (!(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) return;
+      if (m.normalMap || m.bumpMap || m.map) {
+        m.envMapIntensity = Math.max(m.envMapIntensity || 1.0, 1.15);
+        return;
+      }
+      if (m.metalness >= 0.6) {
+        // 金属/不锈钢/青铜/金顶
+        m.roughness = Math.min(m.roughness, 0.32);
+        m.envMapIntensity = 1.45;
+        m.bumpMap = tileBump; m.bumpScale = 0.015;
+      } else if (m.roughness <= 0.45 && !m.transparent) {
+        // 琉璃瓦与漆器
+        m.bumpMap = tileBump; m.bumpScale = 0.045;
+        m.envMapIntensity = 1.25;
+      } else if (!m.transparent) {
+        // 砖石、汉白玉、砂岩与木质建筑
+        m.bumpMap = brickBump; m.bumpScale = 0.055;
+        m.roughnessMap = brickRough;
+        m.normalMap = dirtNrm; m.normalScale = new THREE.Vector2(0.28, 0.28);
+        m.envMapIntensity = 1.05;
+      }
+      m.needsUpdate = true;
+    });
+  });
+
+  // 为圆明园福海、大观园沁芳湖与山海经建木旁加载真实骨骼仙鹤 (Stork.glb) 与花卉 (flower_blue.glb)
+  const loader = new GLTFLoader();
+  loader.load('./assets/models/Stork.glb', gltf => {
+    if (!gltf.scene) return;
+    [[-160, 11, -1480, 0.028], [1254, 12, -634, 0.025], [-554, 18, -1034, 0.03]].forEach(([sx, sy, sz, sc], idx) => {
+      const m = SkeletonUtils.clone(gltf.scene);
+      m.scale.setScalar(sc);
+      m.position.set(sx + idx * 4, sy, sz);
+      m.rotation.y = idx * 1.8;
+      scene.add(m);
+      if (gltf.animations && gltf.animations[0]) {
+        const mx = new THREE.AnimationMixer(m);
+        mx.clipAction(gltf.animations[0]).startAt(idx * 0.4).play();
+        extraMixers.push(mx);
+      }
+    });
+  }, undefined, () => {});
+  loader.load('./assets/models/flower_blue.glb', gltf => {
+    if (!gltf.scene) return;
+    [[1254, 7.2, -634], [1262, 7.2, -638], [-152, 7.5, -1420], [-168, 7.5, -1420]].forEach(([fx, fy, fz], idx) => {
+      const fm = gltf.scene.clone(true);
+      fm.scale.setScalar(1.2);
+      fm.position.set(fx, fy, fz);
+      fm.rotation.y = idx * 1.1;
+      scene.add(fm);
+    });
+  }, undefined, () => {});
 }
