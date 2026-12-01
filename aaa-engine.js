@@ -3583,7 +3583,8 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
 
   // 为各岛屿加载真实骨骼动物与精细 .glb 生态/人文资产（含本地全部未使用及新增模型）
   const loader = new GLTFLoader();
-  const placeAnimGLB = (file, spots) => {
+  const roamers = [];
+  const placeAnimGLB = (file, spots, roamCfg = null) => {
     loader.load(`./assets/models/${file}`, gltf => {
       if (!gltf.scene) return;
       spots.forEach(([x, y, z, sc, ry = 0], idx) => {
@@ -3592,31 +3593,57 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
         m.position.set(x, y, z);
         m.rotation.y = ry;
         scene.add(m);
-        if (gltf.animations && gltf.animations[0]) {
+        if (gltf.animations && gltf.animations.length) {
+          const clip = (roamCfg && roamCfg.animIdx !== undefined && gltf.animations[roamCfg.animIdx])
+            ? gltf.animations[roamCfg.animIdx]
+            : gltf.animations[0];
           const mx = new THREE.AnimationMixer(m);
-          mx.clipAction(gltf.animations[0]).startAt(idx * 0.4).play();
+          mx.clipAction(clip).startAt(idx * 0.4).play();
           extraMixers.push(mx);
+        }
+        if (roamCfg) {
+          roamers.push({
+            m, cx: x, cz: z, baseY: y,
+            radius: roamCfg.radius,
+            speed: roamCfg.speed * (0.85 + (idx % 3) * 0.15),
+            angle: ry + idx * 1.3,
+            phase: idx * 2.1 + Math.random() * 2,
+            fly: !!roamCfg.fly,
+            yawOffset: roamCfg.yawOffset || 0
+          });
         }
       });
     }, undefined, () => {});
   };
-  const placeStaticGLB = (file, spots) => {
+  const placeStaticGLB = (file, spots, roamCfg = null) => {
     loader.load(`./assets/models/${file}`, gltf => {
       if (!gltf.scene) return;
-      spots.forEach(([x, y, z, sc, ry = 0]) => {
+      spots.forEach(([x, y, z, sc, ry = 0], idx) => {
         const m = gltf.scene.clone(true);
         m.scale.setScalar(sc);
         m.position.set(x, y, z);
         m.rotation.y = ry;
         scene.add(m);
+        if (roamCfg) {
+          roamers.push({
+            m, cx: x, cz: z, baseY: y,
+            radius: roamCfg.radius,
+            speed: roamCfg.speed * (0.85 + (idx % 3) * 0.15),
+            angle: ry + idx * 1.7,
+            phase: idx * 1.9 + Math.random() * 2,
+            fly: false,
+            bob: roamCfg.bob || 0.06,
+            yawOffset: roamCfg.yawOffset || 0
+          });
+        }
       });
     }, undefined, () => {});
   };
 
-  placeAnimGLB('Stork.glb', [[-160, 11, -1480, 0.028, 0], [1258, 12, -634, 0.025, 1.8], [-546, 18, -1034, 0.03, 3.6]]);
-  placeAnimGLB('Flamingo.glb', [[-166, 10.5, -1485, 0.024, 0.5], [1244, 11.2, -628, 0.022, 2.1]]);
-  placeAnimGLB('Fox.glb', [[1262, 7.4, -626, 0.028, -0.8], [-172, 7.6, -1476, 0.028, 1.1], [-550, 11.5, -1028, 0.03, 0.3]]);
-  placeAnimGLB('Horse.glb', [[-140, 7.5, -1462, 0.018, 1.4], [420, 8.0, 260, 0.018, 0.6]]);
+  placeAnimGLB('Stork.glb', [[-160, 11, -1480, 0.028, 0], [1258, 12, -634, 0.025, 1.8], [-546, 18, -1034, 0.03, 3.6]], { radius: 18, speed: 4.2, fly: true });
+  placeAnimGLB('Flamingo.glb', [[-166, 10.5, -1485, 0.024, 0.5], [1244, 11.2, -628, 0.022, 2.1]], { radius: 15, speed: 3.6, fly: true });
+  placeAnimGLB('Fox.glb', [[1262, 7.4, -626, 0.028, -0.8], [-172, 7.6, -1476, 0.028, 1.1], [-550, 11.5, -1028, 0.03, 0.3]], { radius: 9, speed: 1.65, animIdx: 1 });
+  placeAnimGLB('Horse.glb', [[-140, 7.5, -1462, 0.018, 1.4], [420, 8.0, 260, 0.018, 0.6]], { radius: 12, speed: 2.3 });
   placeAnimGLB('RobotExpressive.glb', [[-1635, 11.5, 1335, 0.65, 0.9]]);
 
   placeStaticGLB('flower_blue.glb', [[1254, 7.2, -634, 1.2, 0], [1262, 7.2, -638, 1.2, 1.1], [-152, 7.5, -1420, 1.2, 2.2], [-168, 7.5, -1420, 1.2, 3.3]]);
@@ -3628,5 +3655,39 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
   placeStaticGLB('AntiqueCamera.glb', [[-1476, 7.9, 646, 0.16, 0.7]]);
   placeStaticGLB('Nefertiti.glb', [[-130, 8.2, -1482, 0.12, -0.5]]);
   placeStaticGLB('DamagedHelmet.glb', [[-1640, 12.5, 1340, 1.1, 0.4]]);
-  placeStaticGLB('Duck.glb', [[1250, 7.4, -630, 0.012, 0.8], [1256, 7.4, -634, 0.011, 2.3], [-158, 7.6, -1482, 0.013, 1.2]]);
+  placeStaticGLB('Duck.glb', [[1250, 7.4, -630, 0.5, 0.8], [1256, 7.4, -634, 0.45, 2.3], [-158, 7.6, -1482, 0.55, 1.2]], { radius: 4.5, speed: 0.75, bob: 0.08, yawOffset: -Math.PI / 2 });
+
+  return {
+    update(t, dt = 0.016) {
+      const step = Math.min(dt, 0.05);
+      for (const r of roamers) {
+        if (r.fly) {
+          const w = r.speed / Math.max(4, r.radius);
+          const a = t * w + r.phase;
+          const nx = r.cx + Math.cos(a) * r.radius;
+          const nz = r.cz + Math.sin(a * 0.85) * r.radius * 0.75;
+          const dx = nx - r.m.position.x, dz = nz - r.m.position.z;
+          r.m.position.set(nx, r.baseY + Math.sin(t * 1.1 + r.phase) * 1.35, nz);
+          if (dx * dx + dz * dz > 1e-6) r.m.rotation.y = Math.atan2(dx, dz) + r.yawOffset;
+          r.m.rotation.z = Math.sin(a) * 0.16;
+        } else {
+          const dx0 = r.cx - r.m.position.x, dz0 = r.cz - r.m.position.z;
+          const dist = Math.hypot(dx0, dz0);
+          if (dist > r.radius) {
+            const toCenter = Math.atan2(dx0, dz0);
+            let diff = toCenter - r.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            r.angle += diff * Math.min(1, step * 2.4);
+          } else {
+            r.angle += Math.sin(t * 0.65 + r.phase) * 0.75 * step;
+          }
+          r.m.position.x += Math.sin(r.angle) * r.speed * step;
+          r.m.position.z += Math.cos(r.angle) * r.speed * step;
+          if (r.bob) r.m.position.y = r.baseY + Math.sin(t * 2.4 + r.phase) * r.bob;
+          r.m.rotation.y = r.angle + r.yawOffset;
+        }
+      }
+    }
+  };
 }

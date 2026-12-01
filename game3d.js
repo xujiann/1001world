@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=20';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=21';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -16083,6 +16083,7 @@ function loop() {
   if (shjUpgrade9 && nearP9(SHJ.x, SHJ.z, 320)) shjUpgrade9.update(t);
   if (typeof darwin9 !== 'undefined' && darwin9 && (nearP9(DARWIN.x, DARWIN.z, 320) || nearP9(-18, 28, 220))) darwin9.update(t, dt);
   if (typeof pbrMixers9 !== 'undefined') for (const mx of pbrMixers9) mx.update(dt);
+  if (typeof pbrRoam9 !== 'undefined' && pbrRoam9) pbrRoam9.update(t, dt);
   if (typeof dgy9 !== 'undefined' && dgy9 && nearP9(DGY.x, DGY.z, 300)) dgy9.update(t);
   if (typeof ymy9 !== 'undefined' && ymy9 && nearP9(YMY.x, YMY.z, 320)) {
     ymy9.update(t, ymyZodiacGot9.size >= 12);
@@ -16822,7 +16823,7 @@ function natureStep9(dt9) {
 }
 /* ---------- 岛屿分桶距离显隐(性能:远岛整组不渲染) ---------- */
 const pbrMixers9 = [];
-if (!MOBILE) upgradeScenePBR9(scene, pbrMixers9);
+const pbrRoam9 = !MOBILE ? upgradeScenePBR9(scene, pbrMixers9) : null;
 renderBigMap();
 earthGlobe9 = buildMainSphericalEarth9(scene, bigBase);
 const BUCKETS = [
