@@ -3572,11 +3572,25 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
         m.bumpMap = tileBump; m.bumpScale = 0.045;
         m.envMapIntensity = 1.25;
       } else if (!m.transparent) {
-        // 砖石、汉白玉、砂岩与木质建筑
+        // 砖石、汉白玉、砂岩与木质建筑 + 轻量视差遮蔽凹凸 (POM)
         m.bumpMap = brickBump; m.bumpScale = 0.055;
         m.roughnessMap = brickRough;
         m.normalMap = dirtNrm; m.normalScale = new THREE.Vector2(0.28, 0.28);
         m.envMapIntensity = 1.05;
+        m.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+            #ifdef USE_BUMPMAP
+              vec3 pomV9 = normalize(vViewPosition);
+              float pomH9 = texture2D(bumpMap, vBumpMapUv).r;
+              vec2 pomOff9 = pomV9.xy / max(abs(pomV9.z), 0.35) * (1.0 - pomH9) * 0.018;
+              float pomOcc9 = texture2D(bumpMap, vBumpMapUv - pomOff9).r;
+              diffuseColor.rgb *= (0.84 + 0.30 * pomOcc9);
+            #endif`
+          );
+        };
+        m.customProgramCacheKey = () => 'pom_brick_9';
       }
       m.needsUpdate = true;
     });
@@ -3676,6 +3690,20 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
   placeAnimGLB('PrimaryIonDrive.glb', [[-1638, 13.5, 1345, 0.85, 0.5]]);
   placeStaticGLB('steampunk_camera.glb', [[-1474, 8.0, 648, 0.55, 0.9]]);
   placeAnimGLB('Michelle.glb', [[-152, 7.6, -1472, 1.0, 0.3], [1255, 7.4, -625, 1.0, -0.6]], { radius: 8, speed: 1.2 });
+
+  // 3D Gaussian Splatting 局部实景奇观（圆明园金莲琉璃拱门 3DGS 点云雕塑）
+  (async () => {
+    try {
+      const GS3D = await import('https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.6/build/gaussian-splats-3d.module.js');
+      const gsViewer = new GS3D.DropInViewer({ sharedMemoryForWorkers: false, gpuAcceleratedSort: false, showLoadingUI: false });
+      await gsViewer.addSplatScene('./assets/splats/yuanmingyuan_relic.splat', {
+        position: [-150, 8.0, -1488],
+        scale: [1.35, 1.35, 1.35],
+        showLoadingUI: false
+      });
+      scene.add(gsViewer);
+    } catch (e) {}
+  })();
 
   return {
     update(t, dt = 0.016) {

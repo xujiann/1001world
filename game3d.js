@@ -14,7 +14,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=22';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=23';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -2979,7 +2980,7 @@ if (!MOBILE) {
   try {   // GTAO 环境光遮蔽:接触/凹陷阴影,增强落地感
     gtaoPass = new GTAOPass(scene, camera, innerWidth, innerHeight);
     gtaoPass.output = GTAOPass.OUTPUT.Default;
-    if (gtaoPass.updateGtaoMaterial) gtaoPass.updateGtaoMaterial({ radius: 3.5, distanceExponent: 1, scale: 1, samples: 8, thickness: 1 });
+    if (gtaoPass.updateGtaoMaterial) gtaoPass.updateGtaoMaterial({ radius: 2.2, distanceExponent: 1.2, scale: 1, samples: 6, thickness: 1 });
     /* 🐛 GTAO 的深度/法线预渲染把 Sprite/粒子当实心方块 → AO 把云乘成黑砖。
        修法:AO 阶段临时隐藏 Sprite/Points/透明不写深度的网格(它们本不该参与遮蔽),美术合成不受影响。 */
     const gtaoR9 = gtaoPass.render.bind(gtaoPass);
@@ -2989,7 +2990,7 @@ if (!MOBILE) {
       gtaoR9(...a9);
       for (const o of hid9) o.visible = true;
     };
-    gtaoPass.enabled = false;
+    gtaoPass.enabled = !MOBILE && quality >= 2 && !REDUCE9;
     composer.addPass(gtaoPass);
   } catch (e) {}
   airPass9 = new ShaderPass({   // 🌫️ 空气透视:远景按距离/高度/日向分层染色——线性雾是一刀切,真实大气是分层且有方向的
@@ -3158,7 +3159,7 @@ function applyStyle9() {   // 🎨 一处切换,全链跟随
   PSTORE.setItem('w1001.style', style9);
 }
 function applyQuality() {
-  if (gtaoPass) gtaoPass.enabled = false;
+  if (gtaoPass) gtaoPass.enabled = !MOBILE && quality >= 2 && !REDUCE9;
   if (!MOBILE && typeof sun !== 'undefined') {   // 🌓 阴影入画质阶梯:Q2=2048 / Q1=1024 / Q0=关(阴影是仅次于水反射的整场景重渲)
     const smw9 = quality >= 2 ? 2048 : 1024;
     if (sun.shadow.mapSize.x !== smw9) { sun.shadow.mapSize.set(smw9, smw9); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
@@ -3221,8 +3222,18 @@ sky.material.onBeforeCompile = sh9 => {
 sky.material.needsUpdate = true;
 /* 🌇 IBL:把物理天空烘成环境贴图喂给全部 Standard 材质(天光漫射+反射,昼夜随烘随变) */
 let pmrem9 = null, envRT9 = null, envScene9 = null, lastEnvDA9 = -9;
+let hdriRT9 = null;
+if (!MOBILE) {
+  new RGBELoader().load('./assets/textures/env_day.hdr', tex => {
+    if (!pmrem9) pmrem9 = new THREE.PMREMGenerator(renderer);
+    hdriRT9 = pmrem9.fromEquirectangular(tex);
+    tex.dispose();
+    if (sun.intensity >= 0.8) scene.environment = hdriRT9.texture;
+  }, undefined, () => {});
+}
 function bakeEnv9() {
   if (MOBILE) return;
+  if (hdriRT9 && sun.intensity >= 0.8) { scene.environment = hdriRT9.texture; return; }
   if (!pmrem9) pmrem9 = new THREE.PMREMGenerator(renderer);
   if (!envScene9) envScene9 = new THREE.Scene();
   const old9 = envRT9;
