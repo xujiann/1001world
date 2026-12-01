@@ -9,6 +9,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 export class AdaptivePerf9 {
@@ -3583,6 +3584,9 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
 
   // 为各岛屿加载真实骨骼动物与精细 .glb 生态/人文资产（含本地全部未使用及新增模型）
   const loader = new GLTFLoader();
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+  loader.setDRACOLoader(dracoLoader);
   const roamers = [];
   const placeAnimGLB = (file, spots, roamCfg = null) => {
     loader.load(`./assets/models/${file}`, gltf => {
@@ -3656,6 +3660,22 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
   placeStaticGLB('Nefertiti.glb', [[-130, 8.2, -1482, 0.12, -0.5]]);
   placeStaticGLB('DamagedHelmet.glb', [[-1640, 12.5, 1340, 1.1, 0.4]]);
   placeStaticGLB('Duck.glb', [[1250, 7.4, -630, 0.5, 0.8], [1256, 7.4, -634, 0.45, 2.3], [-158, 7.6, -1482, 0.55, 1.2]], { radius: 4.5, speed: 0.75, bob: 0.08, yawOffset: -Math.PI / 2 });
+
+  // 新增 14 个高逼真外部 .glb 资产（海洋鱼类、透光植物/茶器/玉龙、超跑、单车、飞船、雕像与动画NPC）
+  placeStaticGLB('BarramundiFish.glb', [[1252, 6.7, -632, 2.2, 0], [1258, 6.7, -636, 2.0, 1.8], [-162, 6.8, -1484, 2.5, 0.9], [-154, 6.8, -1476, 2.1, 2.6]], { radius: 6, speed: 1.4, bob: 0.12 });
+  placeStaticGLB('DiffuseTransmissionPlant.glb', [[1246, 7.2, -624, 1.4, 0.3], [1262, 7.2, -622, 1.3, 1.8], [-150, 7.5, -1474, 1.5, 0.9], [-1474, 7.7, 646, 1.4, 2.1]]);
+  placeStaticGLB('GlassVaseFlowers.glb', [[1250, 8.2, -620, 1.6, 0], [-160, 8.6, -1480, 1.7, 0.5]]);
+  placeStaticGLB('DiffuseTransmissionTeacup.glb', [[1254, 8.2, -628, 3.2, 0], [-164, 8.5, -1480, 3.2, 1.0]]);
+  placeStaticGLB('DragonAttenuation.glb', [[-160, 8.8, -1474, 0.55, 0], [1250, 8.6, -616, 0.5, 0.6], [-554, 12.2, -1034, 0.6, 1.2]]);
+  placeStaticGLB('tennyson-bust.glb', [[-134, 8.4, -1480, 0.08, -0.4], [-1482, 8.2, 642, 0.08, 0.5]]);
+  placeStaticGLB('venice_mask.glb', [[-128, 8.5, -1484, 0.7, -0.6]]);
+  placeStaticGLB('SheenChair.glb', [[-156, 7.6, -1476, 1.2, 0.8], [1248, 7.4, -626, 1.2, -0.5]]);
+  placeStaticGLB('ferrari.glb', [[410, 8.0, 250, 1.0, 0.4]], { radius: 22, speed: 4.5, yawOffset: Math.PI });
+  placeStaticGLB('CarbonFrameBike.glb', [[1238, 7.4, -624, 1.1, 0.5], [-145, 7.5, -1470, 1.1, 1.2]]);
+  placeAnimGLB('CesiumMilkTruck.glb', [[425, 8.0, 265, 0.55, 0]], { radius: 18, speed: 2.8 });
+  placeAnimGLB('PrimaryIonDrive.glb', [[-1638, 13.5, 1345, 0.85, 0.5]]);
+  placeStaticGLB('steampunk_camera.glb', [[-1474, 8.0, 648, 0.55, 0.9]]);
+  placeAnimGLB('Michelle.glb', [[-152, 7.6, -1472, 1.0, 0.3], [1255, 7.4, -625, 1.0, -0.6]], { radius: 8, speed: 1.2 });
 
   return {
     update(t, dt = 0.016) {
