@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9 } from './aaa-engine.js?v=19';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9 } from './aaa-engine.js?v=19';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -170,6 +170,7 @@ const PUR = { x: -1060, z: 960, r: 92 };    // 神曲·炼狱山(南海孤峰,�
 const UNJ = { x: 350, z: 620, r: 115 };     // 未竟之都(人工几何岛:世界交流中心遗址)
 const ARRAKIS = { x: 1550, z: -100, r: 150 }; // 沙丘·厄拉科斯(Dune Arrakis 沙漠奇观岛)
 const DARWIN = { x: -1480, z: 620, r: 120 };   // 达尔文进化岛(加拉帕戈斯·小猎犬号)
+const YMY = { x: -160, z: -1480, r: 145 };     // 圆明园岛(万园之园·大水法·万花阵·十二生肖)
 const SUO = { x: 325, z: 220, r: 62 }; // 大连梭鱼湾足球场(主岛东南三面环海半岛)
 /* —— 海洋文学带:外环诸岛(数据驱动,内容见 NI_CONTENT)—— */
 const NISLES = [
@@ -320,6 +321,7 @@ function islandMask(x, z) {
   m = Math.max(m, isleM9(x, z, UNJ.x, UNJ.z, UNJ.r, 2.2));  // 未竟之都(人工岛)
   m = Math.max(m, isleM9(x, z, ARRAKIS.x, ARRAKIS.z, ARRAKIS.r, 2.1)); // 厄拉科斯·沙丘
   m = Math.max(m, isleM9(x, z, DARWIN.x, DARWIN.z, DARWIN.r, 1.9));   // 达尔文进化岛
+  m = Math.max(m, isleM9(x, z, YMY.x, YMY.z, YMY.r, 1.85));          // 圆明园岛
   m = Math.max(m, isleM9(x, z, SUO.x, SUO.z, SUO.r, 2.2)); // 梭鱼湾三面环海半岛
   for (const s of nislesNear(x, z)) { if (s.key === 'gunkan' || s.key === 'fogjail' || s.key === 'atl' || s.key === 'wg') continue; m = Math.max(m, (1 - Math.hypot(x - s.x, z - s.z) / s.r) * (s.mask || 1.8)); }  // 海洋文学带(空间索引)
   { const lx = x - 1520, lz = z - 460;   // 🗾 端岛:真实海岸线多边形(© OSM),军舰形轮廓
@@ -530,6 +532,11 @@ function height(x, z) {
   q(DARWIN.x, DARWIN.z, 64, 7.5);                                                            // 达尔文进化岛腹地
   h += smooth01(clamp(1 - Math.hypot(x - DARWIN.x, z - (DARWIN.z - 32)) / 42, 0, 1)) ** 2 * 16; // 火山穹顶
   q(DARWIN.x, DARWIN.z + 96, 15, 2.2, .95);                                                  // 小猎犬号码头
+  q(YMY.x, YMY.z, 118, 7.5);                                                                 // 圆明园台基
+  q(YMY.x, YMY.z, 42, 0.8, .98);                                                             // 福海宽阔湖盆
+  q(YMY.x, YMY.z, 10, 7.5, .98);                                                             // 蓬岛瑶台中央岛
+  q(YMY.x + 46, YMY.z - 46, 24, 10.5, .95);                                                  // 西洋楼高台
+  q(YMY.x, YMY.z + 126, 15, 2.2, .95);                                                       // 圆明园南码头
   q(PUR.x, PUR.z, PUR.r, 3);                                                                 // 炼狱山·涤罪滩(环山基座)
   { const dpu = Math.hypot(x - PUR.x, z - PUR.z), R2 = PUR.r * .82;                          // 七层阶梯螺旋锥
     if (dpu < R2) { const lvl = (1 - dpu / R2) * 7, k = Math.min(6, Math.floor(lvl)), fr = lvl - k;
@@ -983,6 +990,7 @@ const WORLDS = [
   { key: 'sport', icon: '⚽', name: '体育岛', en: 'Sports Isle', open: true, desc: '一万人红色梦剧场 · 曼联 vs 曼城进行中' },
   { key: 'shj', icon: '🐉', name: '山海经', en: 'Shan Hai Jing', open: true, desc: '异兽之野:九尾狐 · 烛龙 · 饕餮 · 帝江' },
   { key: 'darwin', icon: '🧬', name: '达尔文进化岛', en: 'Galápagos · Darwin', open: true, desc: '小猎犬号 · 象龟 · 达尔文雀 · 生命演化树' },
+  { key: 'ymy', icon: '🏛️', name: '圆明园岛', en: 'Old Summer Palace', open: true, desc: '大水法 · 万花阵 · 蓬岛瑶台 · 十二生肖支线' },
   { key: 'anh', icon: '🪔', name: '一千零一夜', en: 'Arabian Nights', open: true, desc: '巴格达集市 · 神灯 · 飞毯 · 山鲁佐德' },
   { key: 'nem', icon: '🐚', name: '海底两万里', en: '20,000 Leagues', open: true, desc: '鹦鹉螺号锚地 · 尼摩船长' },
   { key: 'b612', icon: '🌹', name: 'B-612 小行星', en: 'The Little Prince', open: true, desc: '玫瑰 · 猴面包树 · 一盏路灯' },
@@ -8195,6 +8203,32 @@ const boats = [];
   const dgySign = makeSign('红楼梦 · 大观园', 7, '#2a1c28', '#e8b8cc');
   dgySign.position.set(gx + 14, height(gx + 14, gz + 90) + 4.4, gz + 90); scene.add(dgySign);
 }
+const ymy9 = buildYuanmingyuan9(scene, YMY, height);
+const YMY_ZODIAC_NAMES9 = ['子鼠', '丑牛', '寅虎', '卯兔', '辰龙', '巳蛇', '午马', '未羊', '申猴', '酉鸡', '戌狗', '亥猪'];
+let ymyZodiacGot9 = new Set((PSTORE.getItem('w1001.ymyzodiac') || '').split(',').filter(Boolean).map(Number));
+if (ymy9?.zodiacMeshes) {
+  ymy9.zodiacMeshes.forEach((zm, idx) => {
+    if (ymyZodiacGot9.has(idx)) { zm.got = true; zm.g.visible = false; }
+  });
+}
+{
+  const gx = YMY.x, gz = YMY.z;
+  addSpot(gx + 46, gz - 36, 'lore', 'ymydashuifa', { r: 9 });
+  addSpot(gx - 52, gz - 12, 'lore', 'ymywanhuazhen', { r: 8 });
+  addSpot(gx, gz + 56, 'lore', 'ymyzhengda', { r: 9 });
+  addSpot(gx, gz + 8, 'lore', 'ymyyaotai', { r: 8 });
+  addSpot(gx, gz + 122, 'ferry', 'ferry', { r: 8 });
+  const dkY = height(gx, gz + 126);
+  const plankY = box(5, .5, 9, M.wood); plankY.position.set(gx, dkY + .9, gz + 124); scene.add(plankY);
+  const ySign = makeSign('圆明园 · 万园之园', 7.5, '#2b1214', '#ffd86b');
+  ySign.position.set(gx + 14, height(gx + 14, gz + 112) + 4.4, gz + 112); scene.add(ySign);
+  addNpc({ x: gx + 38, z: gz - 38, name: '郎世宁', body: 0x3b4a5c, hat: 0x222a34, opts: { tall: 1.02 },
+    lines: ['我曾为海晏堂设计十二生肖水法铜像，每到对应时辰便依次喷水报时。', '如今十二尊兽首散落园中各处——若能全部寻回，大水法将为你齐鸣！'] });
+  addNpc({ x: gx - 8, z: gz + 64, name: '样雷传人', body: 0x7c5a38, hat: 0x4a3520, opts: { tall: .98 },
+    lines: ['正大光明殿、蓬岛瑶台、万花阵，皆是先做烫样再动土木。'] });
+  addNpc({ x: gx + 60, z: gz - 26, name: '守园老者', body: 0x525860, hat: 0x383c42, opts: { tall: .95 },
+    lines: ['这片断柱残壁与对面盛世楼阁并立，记住盛世之美，也记住历史。'] });
+}
 const dgy9 = buildDaguanGarden9(scene, DGY, height);
 {
   const gx = DGY.x, gz = DGY.z;
@@ -8441,6 +8475,7 @@ const ISLES = [
   { c: RBX, name: '鲁滨逊 · 绝望岛', icon: '🏝️', theme: 'crusoe' },
   { c: DGY, name: '红楼梦 · 大观园', icon: '🏮', theme: 'daguan' },
   { c: DARWIN, name: '达尔文进化岛', icon: '🧬', theme: 'shanhai' },
+  { c: YMY, name: '圆明园 · 万园之园', icon: '🏛️', theme: 'daguan' },
   { c: PUR, name: '神曲 · 炼狱山', icon: '⛰️', theme: 'purgatory' },
   { c: UNJ, name: '未竟之都', icon: '🏛️', theme: 'capital' },
 ];
@@ -8647,6 +8682,7 @@ const WORLD_TOUR_STOPS9 = [
   { name: '小王子 · B-612 小行星', x: B612.x, z: B612.z + 18, y: B612.y + 1.2, dist: 34, pitch: 0.24 },
   { name: '火星 · SpaceX 殖民基地', x: MARS.x, z: MARS.z + 20, y: MARS.y + 1.2, dist: 54, pitch: 0.26 },
   { name: '红楼梦 · 大观园', x: DGY.x, z: DGY.z + 26, dist: 42, pitch: 0.26 },
+  { name: '圆明园 · 大水法与万花阵', x: YMY.x, z: YMY.z + 56, dist: 58, pitch: 0.28 },
   { name: '沙丘 · 厄拉科斯 (沙虫与堡垒)', x: ARRAKIS.x, z: ARRAKIS.z + 25, dist: 42, pitch: 0.24 },
   { name: '侏罗纪公园', x: JUR.x, z: JUR.z + 26, dist: 44, pitch: 0.25 },
   { name: '未竟之都 · 摩天都会', x: UNJ.x, z: UNJ.z + 28, dist: 52, pitch: 0.28 },
@@ -10022,7 +10058,7 @@ const MAP_LABELS = [
   ['一千零一夜', ANH.x, ANH.z], ['鹦鹉螺锚地', NEM.x, NEM.z], ['B-612', B612.x, B612.z], ['侏罗纪公园', JUR.x, JUR.z],
   ['花果山', HGS.x, HGS.z], ['爱丽丝仙境', ALC.x, ALC.z], ['赤壁', CBI.x, CBI.z], ['兰若寺', LRS.x, LRS.z],
   ['梁山泊', LSP.x, LSP.z], ['风车原野', FCY.x, FCY.z], ['伊夫堡', YFB.x, YFB.z], ['绝望岛', RBX.x, RBX.z],
-  ['大观园', DGY.x, DGY.z], ['炼狱山', PUR.x, PUR.z], ['未竟之都', UNJ.x, UNJ.z], ['厄拉科斯·沙丘', ARRAKIS.x, ARRAKIS.z], ['达尔文进化岛', DARWIN.x, DARWIN.z], ['塞壬海域⚠', SIR.x, SIR.z],
+  ['大观园', DGY.x, DGY.z], ['圆明园', YMY.x, YMY.z], ['炼狱山', PUR.x, PUR.z], ['未竟之都', UNJ.x, UNJ.z], ['厄拉科斯·沙丘', ARRAKIS.x, ARRAKIS.z], ['达尔文进化岛', DARWIN.x, DARWIN.z], ['塞壬海域⚠', SIR.x, SIR.z],
   ...NISLES.map(s => [NI_CONTENT[s.key].name, s.x, s.z]),
 ];
 function renderBigMap() {
@@ -13912,6 +13948,7 @@ try {
       { name: '侏罗纪公园', x: JUR.x, z: JUR.z + 26 },
       { name: '西游记 · 花果山', x: HGS.x, z: HGS.z + 26 },
       { name: '红楼梦 · 大观园', x: DGY.x, z: DGY.z + 26 },
+      { name: '圆明园 · 万园之园', x: YMY.x, z: YMY.z + 56 },
       { name: '沙丘 · 厄拉科斯', x: ARRAKIS.x, z: ARRAKIS.z + 25 },
       { name: '未竟之都 · 摩天都会', x: UNJ.x, z: UNJ.z + 28 },
     ];
@@ -16046,6 +16083,25 @@ function loop() {
   if (shjUpgrade9 && nearP9(SHJ.x, SHJ.z, 320)) shjUpgrade9.update(t);
   if (typeof darwin9 !== 'undefined' && darwin9 && (nearP9(DARWIN.x, DARWIN.z, 320) || nearP9(-18, 28, 220))) darwin9.update(t);
   if (typeof dgy9 !== 'undefined' && dgy9 && nearP9(DGY.x, DGY.z, 300)) dgy9.update(t);
+  if (typeof ymy9 !== 'undefined' && ymy9 && nearP9(YMY.x, YMY.z, 320)) {
+    ymy9.update(t, ymyZodiacGot9.size >= 12);
+    if (ymyZodiacGot9.size < 12) {
+      ymy9.zodiacMeshes.forEach((zm, idx) => {
+        if (!zm.got && (player.position.x - zm.x) ** 2 + (player.position.z - zm.z) ** 2 < 20.25) {
+          zm.got = true; zm.g.visible = false;
+          ymyZodiacGot9.add(idx);
+          PSTORE.setItem('w1001.ymyzodiac', [...ymyZodiacGot9].join(','));
+          earnSB(10); blip(740);
+          if (ymyZodiacGot9.size >= 12) {
+            stars += 2; earnSB(100); saveQuest(); updateQuestHUD();
+            toast('🏛️ 集齐圆明园十二生肖兽首！大水法水钟齐鸣！⭐+2 · ⚡+100');
+          } else {
+            toast(`🐉 寻回「${YMY_ZODIAC_NAMES9[idx]}」兽首 (${ymyZodiacGot9.size}/12) · ⚡+10`);
+          }
+        }
+      });
+    }
+  }
   if (flight && flight.rocket) {   // 🚀 SpaceX 星际穿梭火箭航线（地球 ↔ B-612 ↔ 火星）
     flight.t += dt;
     const k2 = Math.min(1, flight.t / flight.dur), e2 = k2 * k2 * (3 - 2 * k2);
@@ -16610,6 +16666,7 @@ function loop() {
     if (typeof shjUpgrade9 !== 'undefined' && shjUpgrade9?.grp) shjUpgrade9.grp.visible = !diving && !inSpace9;
     if (typeof darwin9 !== 'undefined' && darwin9?.grp) darwin9.grp.visible = !diving && !inSpace9;
     if (typeof dgy9 !== 'undefined' && dgy9?.grp) dgy9.grp.visible = !diving && !inSpace9;
+    if (typeof ymy9 !== 'undefined' && ymy9?.grp) ymy9.grp.visible = !diving && !inSpace9;
     if (typeof rocketPadEarth9 !== 'undefined' && rocketPadEarth9?.grp) rocketPadEarth9.grp.visible = !diving && !inSpace9;
     if (typeof solarSys9 !== 'undefined' && solarSys9) {
       solarSys9.update(t, 1 - curDA, inSpace9);
@@ -16772,11 +16829,11 @@ const BUCKETS = [
   { x: JUR.x, z: JUR.z }, { x: HGS.x, z: HGS.z }, { x: ALC.x, z: ALC.z }, { x: CBI.x, z: CBI.z },
   { x: LRS.x, z: LRS.z }, { x: LSP.x, z: LSP.z }, { x: FCY.x, z: FCY.z }, { x: YFB.x, z: YFB.z },
   { x: MCD.x, z: MCD.z }, { x: RBX.x, z: RBX.z }, { x: DGY.x, z: DGY.z }, { x: SIR.x, z: SIR.z },
-  { x: PUR.x, z: PUR.z }, { x: UNJ.x, z: UNJ.z }, { x: ARRAKIS.x, z: ARRAKIS.z }, { x: DARWIN.x, z: DARWIN.z },
+  { x: PUR.x, z: PUR.z }, { x: UNJ.x, z: UNJ.z }, { x: ARRAKIS.x, z: ARRAKIS.z }, { x: DARWIN.x, z: DARWIN.z }, { x: YMY.x, z: YMY.z },
   ...NISLES.map(s => ({ x: s.x, z: s.z })),
 ].map(b => Object.assign(b, { g: new THREE.Group() }));
 {
-  const excl = new Set([player, blob, sky, starField, moonMesh, moonGlow, moonLight, moonLight.target, sun, sun.target, hemi, mobySpout, meteor, fireflies, pengBird, arrakis9.grp, weenie9.grp, oceanWhales9.grp, skyCityFX9.grp, coastalBirds9.grp, oceanMarine9.grp, airportSys9.grp, dalianBridge9.grp, suoStadium9.grp, alexLib9?.grp, shjUpgrade9?.grp, darwin9?.grp, dgy9?.grp, b612Ast9?.grp, mars9?.grp, earthGlobe9?.grp, solarSys9?.moon3D, rocketPadEarth9?.grp, rocketPadB6129?.grp, rocketPadMars9?.grp, rocketFly9?.grp, diveGroup, ropeGroup, diveLight, causticLight]);
+  const excl = new Set([player, blob, sky, starField, moonMesh, moonGlow, moonLight, moonLight.target, sun, sun.target, hemi, mobySpout, meteor, fireflies, pengBird, arrakis9.grp, weenie9.grp, oceanWhales9.grp, skyCityFX9.grp, coastalBirds9.grp, oceanMarine9.grp, airportSys9.grp, dalianBridge9.grp, suoStadium9.grp, alexLib9?.grp, shjUpgrade9?.grp, darwin9?.grp, dgy9?.grp, ymy9?.grp, b612Ast9?.grp, mars9?.grp, earthGlobe9?.grp, solarSys9?.moon3D, rocketPadEarth9?.grp, rocketPadB6129?.grp, rocketPadMars9?.grp, rocketFly9?.grp, diveGroup, ropeGroup, diveLight, causticLight]);
   clouds.forEach(c => excl.add(c));
   for (const o of [...scene.children]) {
     if (excl.has(o) || o.isInstancedMesh || o.isPoints) continue;

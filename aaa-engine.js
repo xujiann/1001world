@@ -3323,3 +3323,169 @@ export function buildDaguanGarden9(scene, DGY, heightFn) {
     }
   };
 }
+
+export function buildYuanmingyuan9(scene, YMY, heightFn) {
+  const grp = new THREE.Group();
+  const gx = YMY.x, gz = YMY.z;
+
+  const marbleM = new THREE.MeshStandardMaterial({ color: 0xf0ede6, roughness: 0.55 });
+  const redM = new THREE.MeshStandardMaterial({ color: 0x9e2226, roughness: 0.45, metalness: 0.12 });
+  const goldRoofM = new THREE.MeshStandardMaterial({ color: 0xe2a829, roughness: 0.28, metalness: 0.68 });
+  const jadeRoofM = new THREE.MeshStandardMaterial({ color: 0x1d6654, roughness: 0.35, metalness: 0.22 });
+  const brickM = new THREE.MeshStandardMaterial({ color: 0x6f757c, roughness: 0.85 });
+  const bronzeM = new THREE.MeshStandardMaterial({ color: 0x8c6239, roughness: 0.32, metalness: 0.78 });
+  const goldGlowM = new THREE.MeshBasicMaterial({ color: 0xffd86b, fog: false });
+  const waterM = new THREE.MeshPhysicalMaterial({ color: 0x267fa8, roughness: 0.1, clearcoat: 0.92, transparent: true, opacity: 0.86 });
+  const jetM = new THREE.MeshBasicMaterial({ color: 0x99ecff, transparent: true, opacity: 0.78, fog: false });
+
+  const makePlaque = (text, bg = '#2b1214', fg = '#ffd86b') => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 248, 56);
+    ctx.fillStyle = fg; ctx.font = 'bold 26px system-ui,serif'; ctx.textAlign = 'center';
+    ctx.fillText(text, 128, 42);
+    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) });
+  };
+
+  // 1. 西洋楼 · 远瀛观 & 大水法 & 海晏堂十二生肖水法喷泉池 (东北高台 gx+46, gz-46)
+  const xx = gx + 46, xz = gz - 46, xh = heightFn(xx, xz);
+  const xiyang = new THREE.Group(); xiyang.position.set(xx, xh, xz);
+  const xBase = new THREE.Mesh(new THREE.BoxGeometry(36, 1.4, 28), marbleM);
+  xBase.position.y = 0.7; xBase.receiveShadow = true; xiyang.add(xBase);
+  // 远瀛观巴洛克汉白玉拱门立面
+  for (const px of [-9, -3.5, 3.5, 9]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 9.5, 10), marbleM);
+    col.position.set(px, 6.1, -9); col.castShadow = true; xiyang.add(col);
+  }
+  const archWall = new THREE.Mesh(new THREE.BoxGeometry(22, 7.2, 2.2), marbleM);
+  archWall.position.set(0, 5.0, -10.4); xiyang.add(archWall);
+  const pediment = new THREE.Mesh(new THREE.ConeGeometry(8.5, 3.2, 4), marbleM);
+  pediment.rotation.y = Math.PI / 4; pediment.scale.set(1.6, 1, 0.35); pediment.position.set(0, 10.6, -10.2); xiyang.add(pediment);
+  const xPlaque = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.3), makePlaque('远瀛观 · 大水法', '#1e2c3a', '#eef7ff'));
+  xPlaque.position.set(0, 8.6, -8.8); xiyang.add(xPlaque);
+  // 大水法弧形喷泉水池 + 12 道动态水柱 + 观水法宝座屏风
+  const pool = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.8, 0.8, 28), marbleM);
+  pool.position.set(0, 1.5, 2); xiyang.add(pool);
+  const poolW = new THREE.Mesh(new THREE.CircleGeometry(8.6, 28), waterM);
+  poolW.rotation.x = -Math.PI / 2; poolW.position.set(0, 1.95, 2); xiyang.add(poolW);
+  const jets = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.4, 0.95), marbleM);
+    ped.position.set(Math.cos(a) * 8.4, 2.2, 2 + Math.sin(a) * 8.4); xiyang.add(ped);
+    const jet = new THREE.Mesh(new THREE.ConeGeometry(0.28, 4.4, 6), jetM);
+    jet.position.set(Math.cos(a) * 5.2, 3.8, 2 + Math.sin(a) * 5.2);
+    jet.rotation.z = Math.cos(a) * 0.65; jet.rotation.x = -Math.sin(a) * 0.65;
+    xiyang.add(jet);
+    jets.push({ m: jet, ph: i * 0.52 });
+  }
+  // 历史记忆：大水法断柱残壁碑林（东侧纪念区）
+  for (let i = 0; i < 4; i++) {
+    const rCol = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.75, 3.2 + (i % 3) * 1.4, 8), brickM);
+    rCol.position.set(16 + (i % 2) * 4.5, 2.2, -4 + Math.floor(i / 2) * 5.2);
+    rCol.rotation.z = (i % 2 ? 0.12 : -0.09); xiyang.add(rCol);
+  }
+  grp.add(xiyang);
+
+  // 2. 万花阵（黄花阵八卦迷宫 + 中心八角琉璃亭 · 西侧 gx-52, gz-12）
+  const mx = gx - 52, mz = gz - 12, mh = heightFn(mx, mz);
+  const maze = new THREE.Group(); maze.position.set(mx, mh, mz);
+  [18, 12.5, 7.2].forEach((mr, ri) => {
+    const segs = 8;
+    for (let si = 0; si < segs; si++) {
+      if (si === (ri * 3) % segs) continue; // 留出迷宫通道缺口
+      const a = (si / segs) * Math.PI * 2;
+      const segLen = 2 * mr * Math.sin(Math.PI / segs) * 0.96;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(segLen, 2.4, 0.75), brickM);
+      wall.position.set(Math.cos(a) * mr, 1.2, Math.sin(a) * mr);
+      wall.rotation.y = -a + Math.PI / 2; wall.castShadow = true; maze.add(wall);
+    }
+  });
+  // 迷宫中心八角琉璃亭
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 3.6, 6), redM);
+    c.position.set(Math.cos(a) * 3.0, 1.8, Math.sin(a) * 3.0); maze.add(c);
+  }
+  const mRoof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.6, 8), goldRoofM);
+  mRoof.position.y = 4.9; maze.add(mRoof);
+  grp.add(maze);
+
+  // 3. 正大光明殿（南轴线正殿 · gx, gz+56）
+  const zx = gx, zz = gz + 56, zh = heightFn(zx, zz);
+  const hall = new THREE.Group(); hall.position.set(zx, zh, zz);
+  const hPlat = new THREE.Mesh(new THREE.BoxGeometry(28, 1.5, 18), marbleM);
+  hPlat.position.y = 0.75; hPlat.receiveShadow = true; hall.add(hPlat);
+  const hBody = new THREE.Mesh(new THREE.BoxGeometry(22, 5.4, 12), redM);
+  hBody.position.y = 4.2; hBody.castShadow = true; hall.add(hBody);
+  const hRoof1 = new THREE.Mesh(new THREE.ConeGeometry(18, 3.0, 4), goldRoofM);
+  hRoof1.rotation.y = Math.PI / 4; hRoof1.scale.set(1.32, 1, 0.8); hRoof1.position.y = 8.4; hall.add(hRoof1);
+  const hRoof2 = new THREE.Mesh(new THREE.ConeGeometry(13.5, 3.2, 4), goldRoofM);
+  hRoof2.rotation.y = Math.PI / 4; hRoof2.scale.set(1.32, 1, 0.8); hRoof2.position.y = 11.2; hall.add(hRoof2);
+  const zPlaque = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 1.2), makePlaque('正 大 光 明'));
+  zPlaque.position.set(0, 6.2, 6.08); hall.add(zPlaque);
+  grp.add(hall);
+
+  // 4. 福海 & 蓬岛瑶台 & 三孔拱桥 & 巡游画舫 (中央 gx, gz)
+  const fuhai = new THREE.Mesh(new THREE.CircleGeometry(33, 36), waterM);
+  fuhai.rotation.x = -Math.PI / 2; fuhai.position.set(gx, 5.4, gz); grp.add(fuhai);
+  const ph0 = heightFn(gx, gz);
+  const yaotai = new THREE.Group(); yaotai.position.set(gx, ph0, gz);
+  const yBase = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.6, 1.2, 12), marbleM);
+  yBase.position.y = 0.6; yaotai.add(yBase);
+  const yHall = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 4.2, 8), redM);
+  yHall.position.y = 3.3; yaotai.add(yHall);
+  const yRoof1 = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.5, 8), jadeRoofM); yRoof1.position.y = 6.6; yaotai.add(yRoof1);
+  const yRoof2 = new THREE.Mesh(new THREE.ConeGeometry(4.8, 2.4, 8), goldRoofM); yRoof2.position.y = 8.9; yaotai.add(yRoof2);
+  const yPlaque = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.95), makePlaque('蓬 岛 瑶 台', '#1b352c', '#ffe699'));
+  yPlaque.position.set(0, 5.2, 5.5); yaotai.add(yPlaque);
+  grp.add(yaotai);
+  // 汉白玉长桥连蓬岛瑶台
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.65, 26), marbleM);
+  bridge.position.set(gx, 7.6, gz + 20); grp.add(bridge);
+  // 福海巡游画舫
+  const boat = new THREE.Group();
+  const bHull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 6.2), redM); bHull.position.y = 0.5; boat.add(bHull);
+  const bCabin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 3.2), goldRoofM); bCabin.position.y = 1.7; boat.add(bCabin);
+  grp.add(boat);
+
+  // 5. 十二生肖兽首支线可收集模型（12 座散落圆明园各处）
+  const ZODIAC_COORDS = [
+    [xx - 6, xz + 2], [xx + 6, xz + 2], [xx, xz - 5],
+    [mx, mz], [mx + 14, mz + 8], [gx, gz + 3],
+    [gx - 22, gz + 20], [gx + 22, gz + 20], [gx, gz + 44],
+    [gx - 12, gz + 62], [xx + 16, xz + 12], [gx + 34, gz - 12]
+  ];
+  const zodiacMeshes = ZODIAC_COORDS.map(([zx2, zz2], idx) => {
+    const zg = new THREE.Group();
+    const zy = heightFn(zx2, zz2);
+    zg.position.set(zx2, zy + 1.2, zz2);
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), bronzeM);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 6, 20), goldGlowM);
+    ring.rotation.x = Math.PI / 2;
+    zg.add(head, ring);
+    grp.add(zg);
+    return { g: zg, x: zx2, z: zz2, baseY: zy + 1.2, ph: idx * 0.5, got: false };
+  });
+
+  scene.add(grp);
+  return {
+    grp,
+    zodiacMeshes,
+    update(t, celebrate = false) {
+      jets.forEach(j => {
+        const s = (celebrate ? 1.45 : 1.0) + Math.sin(t * 4.5 + j.ph) * 0.25;
+        j.m.scale.set(1, s, 1);
+      });
+      const ba = t * 0.22;
+      boat.position.set(gx + Math.cos(ba) * 22, 5.65 + Math.sin(t * 2.1) * 0.08, gz + Math.sin(ba) * 22);
+      boat.rotation.y = -ba;
+      zodiacMeshes.forEach(zm => {
+        if (zm.got) return;
+        zm.g.position.y = zm.baseY + Math.sin(t * 2.6 + zm.ph) * 0.22;
+        zm.g.rotation.y = t * 1.3 + zm.ph;
+      });
+    }
+  };
+}
