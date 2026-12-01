@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=23';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=24';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -12130,6 +12130,7 @@ $('btnImmerse9')?.addEventListener('click', () => {
 const weenie9 = buildWeenieLandmarks9(scene, heightMesh);
 const cityTraffic9 = new CityTraffic9(scene, UNJ.x, UNJ.z, Math.max(height(UNJ.x, UNJ.z), 7.2) + .18);
 const cityTowers9 = new CityTowersFX9(scene, UNJ.x, UNJ.z, Math.max(height(UNJ.x, UNJ.z), 7.2) + .18);
+buildInstancedCity9(scene, UNJ.x, UNJ.z, Math.max(height(UNJ.x, UNJ.z), 7.2) + .18, [{ x: 420, y: 7.8, z: 260, count: 16 }]);
 const arrakis9 = buildArrakis9(scene, height, ARRAKIS.x, ARRAKIS.z, boxObs);
 const resSign9 = makeSign('ARRAKEEN RESIDENCY · 厄拉奇恩总督府', 6.4, '#2b1b12', '#ffd88a');
 resSign9.position.set(ARRAKIS.x - 56, height(ARRAKIS.x - 56, ARRAKIS.z + 39) + 7.2, ARRAKIS.z + 39);

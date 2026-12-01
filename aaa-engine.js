@@ -3739,3 +3739,107 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
     }
   };
 }
+
+/**
+ * 模块化 .glb + InstancedMesh 模拟城市建筑群管线
+ * 用 6 个 Kenney CC0 建筑/喷泉原型，通过 GPU InstancedMesh 批量渲染 80+ 栋城市街区建筑
+ */
+export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = []) {
+  const loader = new GLTFLoader();
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+  loader.setDRACOLoader(draco);
+
+  const prototypes = [
+    'building-small-a.glb',
+    'building-small-b.glb',
+    'building-small-c.glb',
+    'building-small-d.glb',
+    'building-garage.glb',
+    'pavement-fountain.glb'
+  ];
+
+  // 生成规整城市街区格网，避开中心广场 (r < 24) 与 4 座主塔楼基底
+  const avoid = [[0, 0, 24], [-55, -55, 15], [55, -55, 15], [-58, 52, 15], [56, 54, 15]];
+  const slots = prototypes.map(() => []);
+  const grid = [-82, -62, -40, -24, 24, 40, 62, 82];
+  let seed = 1001;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  for (const gx of grid) {
+    for (const gz of grid) {
+      if (Math.hypot(gx, gz) > 95) continue;
+      if (avoid.some(([ax, az, ar]) => Math.hypot(gx - ax, gz - az) < ar)) continue;
+      const pIdx = Math.floor(rnd() * 5); // 0..4 为建筑，偶尔放置喷泉
+      const isFountain = rnd() < 0.08;
+      const idx = isFountain ? 5 : pIdx;
+      const scXZ = isFountain ? 3.2 : 3.0 + rnd() * 1.4;
+      const scY = isFountain ? 3.2 : scXZ * (0.9 + rnd() * 1.25);
+      const ry = Math.floor(rnd() * 4) * (Math.PI / 2);
+      const tint = 0.88 + rnd() * 0.18;
+      slots[idx].push({ x: cx + gx, y: yBase, z: cz + gz, sx: scXZ, sy: scY, sz: scXZ, ry, tint });
+    }
+  }
+
+  // 额外城市片区（如现代海岸/都会新区）
+  for (const z of extraZones) {
+    for (let i = 0; i < (z.count || 18); i++) {
+      const ang = (i / (z.count || 18)) * Math.PI * 2;
+      const rad = 18 + (i % 3) * 14 + rnd() * 6;
+      const idx = i % 5;
+      const scXZ = 3.2 + rnd() * 1.3;
+      const scY = scXZ * (1.0 + rnd() * 1.1);
+      slots[idx].push({
+        x: z.x + Math.cos(ang) * rad,
+        y: z.y,
+        z: z.z + Math.sin(ang) * rad,
+        sx: scXZ, sy: scY, sz: scXZ,
+        ry: ang + Math.PI / 2,
+        tint: 0.9 + rnd() * 0.16
+      });
+    }
+  }
+
+  const dummy = new THREE.Object3D();
+  const baseMat = new THREE.Matrix4();
+  const instMat = new THREE.Matrix4();
+  const col = new THREE.Color();
+
+  prototypes.forEach((file, pIdx) => {
+    const list = slots[pIdx];
+    if (!list.length) return;
+    loader.load(`./assets/models/${file}`, gltf => {
+      if (!gltf.scene) return;
+      gltf.scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(gltf.scene);
+      const minY = Number.isFinite(box.min.y) ? box.min.y : 0;
+
+      gltf.scene.traverse(child => {
+        if (!child.isMesh || !child.geometry) return;
+        const mat = Array.isArray(child.material) ? child.material[0].clone() : child.material.clone();
+        mat.envMapIntensity = 1.2;
+        const im = new THREE.InstancedMesh(child.geometry, mat, list.length);
+        im.castShadow = true;
+        im.receiveShadow = true;
+
+        const localM = child.matrixWorld.clone();
+        localM.elements[13] -= minY;
+
+        list.forEach((it, i) => {
+          dummy.position.set(it.x, it.y, it.z);
+          dummy.rotation.set(0, it.ry, 0);
+          dummy.scale.set(it.sx, it.sy, it.sz);
+          dummy.updateMatrix();
+          baseMat.copy(dummy.matrix);
+          instMat.multiplyMatrices(baseMat, localM);
+          im.setMatrixAt(i, instMat);
+          col.setRGB(it.tint, it.tint, Math.min(1, it.tint * 1.03));
+          im.setColorAt(i, col);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        scene.add(im);
+      });
+    }, undefined, () => {});
+  });
+}
