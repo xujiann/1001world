@@ -3581,31 +3581,52 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
     });
   });
 
-  // 为圆明园福海、大观园沁芳湖与山海经建木旁加载真实骨骼仙鹤 (Stork.glb) 与花卉 (flower_blue.glb)
+  // 为各岛屿加载真实骨骼动物与精细 .glb 生态/人文资产（含本地全部未使用及新增模型）
   const loader = new GLTFLoader();
-  loader.load('./assets/models/Stork.glb', gltf => {
-    if (!gltf.scene) return;
-    [[-160, 11, -1480, 0.028], [1254, 12, -634, 0.025], [-554, 18, -1034, 0.03]].forEach(([sx, sy, sz, sc], idx) => {
-      const m = SkeletonUtils.clone(gltf.scene);
-      m.scale.setScalar(sc);
-      m.position.set(sx + idx * 4, sy, sz);
-      m.rotation.y = idx * 1.8;
-      scene.add(m);
-      if (gltf.animations && gltf.animations[0]) {
-        const mx = new THREE.AnimationMixer(m);
-        mx.clipAction(gltf.animations[0]).startAt(idx * 0.4).play();
-        extraMixers.push(mx);
-      }
-    });
-  }, undefined, () => {});
-  loader.load('./assets/models/flower_blue.glb', gltf => {
-    if (!gltf.scene) return;
-    [[1254, 7.2, -634], [1262, 7.2, -638], [-152, 7.5, -1420], [-168, 7.5, -1420]].forEach(([fx, fy, fz], idx) => {
-      const fm = gltf.scene.clone(true);
-      fm.scale.setScalar(1.2);
-      fm.position.set(fx, fy, fz);
-      fm.rotation.y = idx * 1.1;
-      scene.add(fm);
-    });
-  }, undefined, () => {});
+  const placeAnimGLB = (file, spots) => {
+    loader.load(`./assets/models/${file}`, gltf => {
+      if (!gltf.scene) return;
+      spots.forEach(([x, y, z, sc, ry = 0], idx) => {
+        const m = SkeletonUtils.clone(gltf.scene);
+        m.scale.setScalar(sc);
+        m.position.set(x, y, z);
+        m.rotation.y = ry;
+        scene.add(m);
+        if (gltf.animations && gltf.animations[0]) {
+          const mx = new THREE.AnimationMixer(m);
+          mx.clipAction(gltf.animations[0]).startAt(idx * 0.4).play();
+          extraMixers.push(mx);
+        }
+      });
+    }, undefined, () => {});
+  };
+  const placeStaticGLB = (file, spots) => {
+    loader.load(`./assets/models/${file}`, gltf => {
+      if (!gltf.scene) return;
+      spots.forEach(([x, y, z, sc, ry = 0]) => {
+        const m = gltf.scene.clone(true);
+        m.scale.setScalar(sc);
+        m.position.set(x, y, z);
+        m.rotation.y = ry;
+        scene.add(m);
+      });
+    }, undefined, () => {});
+  };
+
+  placeAnimGLB('Stork.glb', [[-160, 11, -1480, 0.028, 0], [1258, 12, -634, 0.025, 1.8], [-546, 18, -1034, 0.03, 3.6]]);
+  placeAnimGLB('Flamingo.glb', [[-166, 10.5, -1485, 0.024, 0.5], [1244, 11.2, -628, 0.022, 2.1]]);
+  placeAnimGLB('Fox.glb', [[1262, 7.4, -626, 0.028, -0.8], [-172, 7.6, -1476, 0.028, 1.1], [-550, 11.5, -1028, 0.03, 0.3]]);
+  placeAnimGLB('Horse.glb', [[-140, 7.5, -1462, 0.018, 1.4], [420, 8.0, 260, 0.018, 0.6]]);
+  placeAnimGLB('RobotExpressive.glb', [[-1635, 11.5, 1335, 0.65, 0.9]]);
+
+  placeStaticGLB('flower_blue.glb', [[1254, 7.2, -634, 1.2, 0], [1262, 7.2, -638, 1.2, 1.1], [-152, 7.5, -1420, 1.2, 2.2], [-168, 7.5, -1420, 1.2, 3.3]]);
+  placeStaticGLB('flower_white.glb', [[1248, 7.2, -632, 1.25, 0.4], [1258, 7.2, -624, 1.2, 1.9], [-156, 7.5, -1472, 1.25, 0.8], [-1478, 7.6, 648, 1.2, 1.5]]);
+  placeStaticGLB('flower_yellow.glb', [[1252, 7.2, -620, 1.25, 0.7], [1264, 7.2, -630, 1.2, 2.4], [-164, 7.5, -1474, 1.25, 1.3], [-1484, 7.6, 642, 1.2, 2.8]]);
+  placeStaticGLB('rock2.glb', [[-1492, 7.6, 650, 1.4, 0.5], [-1466, 7.8, 636, 1.2, 2.0], [1242, 7.4, -616, 1.3, 1.1], [-188, 7.6, -1495, 1.5, 0.3]]);
+  placeStaticGLB('rock3.glb', [[-1474, 7.5, 660, 1.3, 1.7], [1264, 7.5, -618, 1.25, 0.9], [-562, 11.2, -1042, 1.6, 2.5]]);
+  placeStaticGLB('Lantern.glb', [[1246, 7.3, -618, 0.22, 0], [1254, 7.3, -618, 0.22, 3.14], [-154, 7.5, -1470, 0.22, 0], [-166, 7.5, -1470, 0.22, 3.14]]);
+  placeStaticGLB('AntiqueCamera.glb', [[-1476, 7.9, 646, 0.16, 0.7]]);
+  placeStaticGLB('Nefertiti.glb', [[-130, 8.2, -1482, 0.12, -0.5]]);
+  placeStaticGLB('DamagedHelmet.glb', [[-1640, 12.5, 1340, 1.1, 0.4]]);
+  placeStaticGLB('Duck.glb', [[1250, 7.4, -630, 0.012, 0.8], [1256, 7.4, -634, 0.011, 2.3], [-158, 7.6, -1482, 0.013, 1.2]]);
 }
