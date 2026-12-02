@@ -438,14 +438,73 @@ export class CityTraffic9 {
       g.position.set(axis === 0 ? cx + offset : cx + lane, yBase + 0.18, axis === 1 ? cz + offset : cz + lane);
       g.rotation.y = axis === 0 ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
       scene.add(g);
-      this.cars.push({ g, axis, dir, cx, cz, lane, pos: offset, spd: 11 + (i % 3) * 3.5 });
+      this.cars.push({ g, axis, dir, cx, cz, lane, pos: offset, spd: 11 + (i % 3) * 3.5, baseSpd: 11 + (i % 3) * 3.5, fallback: [body, cabin] });
     }
+
+    // 用真实 .glb 车辆替换程序化方盒车流（避免重复解码开销，按车型各加载 1 次后克隆）
+    const tLoader = new GLTFLoader();
+    const tDraco = new DRACOLoader();
+    tDraco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+    tDraco.setDecoderConfig({ type: 'js' });
+    tDraco.setWorkerLimit(1);
+    tLoader.setDRACOLoader(tDraco);
+
+    const specs = [
+      { file: 'ferrari.glb', rotY: Math.PI, targetLen: 4.3 },
+      { file: 'CarConcept.glb', rotY: 0, targetLen: 4.3 },
+      { file: 'CesiumMilkTruck.glb', rotY: Math.PI / 2, targetLen: 4.6 },
+      { file: 'ToyCar.glb', rotY: 0, targetLen: 3.9 }
+    ];
+    specs.forEach((sp, sIdx) => {
+      tLoader.load(`./assets/models/${sp.file}`, gltf => {
+        if (!gltf.scene) return;
+        const raw = gltf.scene;
+        raw.rotation.y = sp.rotY;
+        raw.updateMatrixWorld(true);
+        const bx = new THREE.Box3().setFromObject(raw);
+        const sz = bx.getSize(new THREE.Vector3());
+        const sc = sp.targetLen / Math.max(0.1, sz.z, sz.x);
+        for (let ci = sIdx; ci < this.cars.length; ci += specs.length) {
+          const car = this.cars[ci];
+          const wrap = new THREE.Group();
+          const m = raw.clone(true);
+          m.scale.setScalar(sc);
+          m.updateMatrixWorld(true);
+          const b2 = new THREE.Box3().setFromObject(m);
+          m.position.y += (0.05 - b2.min.y);
+          wrap.add(m);
+          car.g.children.forEach(ch => { if (ch.isMesh) ch.visible = false; });
+          car.g.add(wrap);
+        }
+      }, undefined, () => {});
+    });
   }
-  update(dt, curDA) {
+  update(dt, curDA, playerPos = null) {
     const nightBoost = Math.max(0, 1 - curDA * 1.4);
     for (const l of this.lights) l.intensity = nightBoost * 16;
-    for (const c of this.cars) {
-      c.pos += c.dir * c.spd * dt;
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
+      let spd = c.baseSpd;
+      if (playerPos) {
+        const dx = playerPos.x - c.g.position.x, dz = playerPos.z - c.g.position.z;
+        if (dx * dx + dz * dz < 36) {
+          const fwd = c.axis === 0 ? dx * c.dir : dz * c.dir;
+          if (fwd > -1.0 && fwd < 6.0) spd = 0; // 礼让行人/玩家载具，防穿模
+        }
+      }
+      // 车流相互避让（防同向追尾或十字路口重叠）
+      for (let j = 0; j < this.cars.length; j++) {
+        if (i === j) continue;
+        const o = this.cars[j];
+        const dx = o.g.position.x - c.g.position.x, dz = o.g.position.z - c.g.position.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < 64) {
+          const fwd = c.axis === 0 ? dx * c.dir : dz * c.dir;
+          const lat = c.axis === 0 ? Math.abs(dz) : Math.abs(dx);
+          if (fwd > 0 && fwd < 7.5 && lat < 3.2) { spd = 0; break; }
+        }
+      }
+      c.pos += c.dir * spd * dt;
       if (c.pos > 102) c.pos = -102;
       if (c.pos < -102) c.pos = 102;
       if (c.axis === 0) c.g.position.set(c.cx + c.pos, c.g.position.y, c.cz + c.lane);
@@ -3715,6 +3774,8 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
   queueStaticGLB('venice_mask.glb', [[-128, 8.5, -1484, 0.7, -0.6]], null, { id: 'mask', label: '威尼斯金面具' });
   queueStaticGLB('SheenChair.glb', [[-156, 7.6, -1476, 1.2, 0.8], [1248, 7.4, -626, 1.2, -0.5]]);
   queueStaticGLB('ferrari.glb', [[410, 8.0, 250, 1.0, 0.4]], { radius: 22, speed: 4.5, yawOffset: Math.PI }, { id: 'ferrari', label: '法拉利超跑' });
+  queueStaticGLB('CarConcept.glb', [[378, 7.6, 602, 0.9, -0.5]]);
+  queueStaticGLB('ToyCar.glb', [[-440, 7.8, -410, 1.1, 0.8]]);
   queueStaticGLB('CarbonFrameBike.glb', [[1238, 7.4, -624, 1.1, 0.5], [-145, 7.5, -1470, 1.1, 1.2]]);
   queueAnimGLB('CesiumMilkTruck.glb', [[425, 8.0, 265, 0.55, 0]], { radius: 18, speed: 2.8 });
   queueAnimGLB('PrimaryIonDrive.glb', [[-1638, 13.5, 1345, 0.85, 0.5]], null, { id: 'ion', label: '离子引擎飞船' });
@@ -3894,12 +3955,12 @@ export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = [], boxOb
     }
   }
 
-  // 沿十字主干道布置路灯杆与行道树 (road-straight-lightposts.glb / grass-trees-tall.glb)
+  // 沿十字主干道两侧（避开 ±4.5m 车道）布置路灯杆与行道树
   for (const d of [-72, -52, -32, 32, 52, 72]) {
-    slots[6].push({ x: cx + d, y: yBase, z: cz, sx: 3.0, sy: 3.0, sz: 3.0, ry: 0, tint: 1 });
-    slots[6].push({ x: cx, y: yBase, z: cz + d, sx: 3.0, sy: 3.0, sz: 3.0, ry: Math.PI / 2, tint: 1 });
-    slots[7].push({ x: cx + d, y: yBase, z: cz + 12, sx: 2.8, sy: 3.0, sz: 2.8, ry: d * 0.3, tint: 0.96 });
-    slots[8].push({ x: cx - 12, y: yBase, z: cz + d, sx: 2.8, sy: 2.8, sz: 2.8, ry: d * 0.5, tint: 0.98 });
+    slots[6].push({ x: cx + d, y: yBase, z: cz + 11, sx: 3.0, sy: 3.0, sz: 3.0, ry: 0, tint: 1 });
+    slots[6].push({ x: cx - 11, y: yBase, z: cz + d, sx: 3.0, sy: 3.0, sz: 3.0, ry: Math.PI / 2, tint: 1 });
+    slots[7].push({ x: cx + d, y: yBase, z: cz + 15, sx: 2.8, sy: 3.0, sz: 2.8, ry: d * 0.3, tint: 0.96 });
+    slots[8].push({ x: cx - 15, y: yBase, z: cz + d, sx: 2.8, sy: 2.8, sz: 2.8, ry: d * 0.5, tint: 0.98 });
   }
 
   // 额外城市片区（如现代海岸/都会新区）

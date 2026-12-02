@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=29';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=31';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -14069,6 +14069,51 @@ const carGrp9 = new THREE.Group(); carGrp9.name = 'car'; carGrp9.visible = false
   }
 }
 player.add(carGrp9);
+// 玩家座驾升级为真实 .glb（自行车 CarbonFrameBike.glb、跑车 ferrari.glb）
+if (!MOBILE) {
+  Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/loaders/DRACOLoader.js')
+  ]).then(([{ GLTFLoader }, { DRACOLoader }]) => {
+    const vLoad9 = new GLTFLoader();
+    const vDraco9 = new DRACOLoader();
+    vDraco9.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+    vDraco9.setDecoderConfig({ type: 'js' });
+    vDraco9.setWorkerLimit(1);
+    vLoad9.setDRACOLoader(vDraco9);
+
+    vLoad9.load('./assets/models/CarbonFrameBike.glb', gltf => {
+      if (!gltf.scene) return;
+      const m = gltf.scene;
+      m.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(m);
+      const sz = bx.getSize(new THREE.Vector3());
+      const sc = 1.65 / Math.max(0.1, sz.z, sz.x);
+      m.scale.setScalar(sc);
+      m.updateMatrixWorld(true);
+      const b2 = new THREE.Box3().setFromObject(m);
+      m.position.y += (0.12 - b2.min.y);
+      bikeGrp.children.forEach(c => { c.visible = false; });
+      bikeGrp.add(m);
+    }, undefined, () => {});
+
+    vLoad9.load('./assets/models/ferrari.glb', gltf => {
+      if (!gltf.scene) return;
+      const m = gltf.scene;
+      m.rotation.y = Math.PI;
+      m.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(m);
+      const sz = bx.getSize(new THREE.Vector3());
+      const sc = 4.35 / Math.max(0.1, sz.z, sz.x);
+      m.scale.setScalar(sc);
+      m.updateMatrixWorld(true);
+      const b2 = new THREE.Box3().setFromObject(m);
+      m.position.y += (0.24 - b2.min.y);
+      carGrp9.children.forEach(c => { c.visible = false; });
+      carGrp9.add(m);
+    }, undefined, () => {});
+  }).catch(() => {});
+}
 function toggleVehicle() {
   if (diving || flight) { toast('现在不是换座驾的时候'); return; }
   if (vehicle === 2) { toast('⛵ 收帆'); blip(500); vehicle = 0; boatGrp.visible = false; return; }
@@ -15158,7 +15203,11 @@ function loop() {
     if (Math.abs(stepX) > 1e-4 || Math.abs(stepZ) > 1e-4) {
       const prevX = player.position.x, prevZ = player.position.z;
       const canMoveTo9 = (nx, nz) => {
-        if (vehicle === 2 || swimming || gliding9) return true;
+        if (gliding9 || swimming) return true;
+        if (vehicle === 2) {
+          if (heightMesh(nx, nz) > waterLine9 - 0.15) return false;   // 帆船不可冲上陆地/海滩穿模
+          return true;
+        }
         const ng = surfaceGround9(nx, nz, player.position.y);
         if (ng < waterLine9 && ng <= curGh9 + .02) {
           if (shoreWarnT9 <= 0) { shoreWarnT9 = 3.2; toast('🌊 岸边水深——不可直接涉水,请乘帆船(R)或走栈桥/桥梁'); }
@@ -15189,8 +15238,18 @@ function loop() {
       toast('🌐 跨越国际日期变更线（180°W → 180°E），继续航行可环球回到原地！');
     }
     player.position.z = Math.max(-1960, Math.min(1960, player.position.z));
-    // 障碍推离
-    const pr = .9;
+    // 障碍推离（按载具真实尺寸动态调整碰撞半径，避免车/船/自行车穿模）
+    const pr = vehicle === 3 ? 2.15 : vehicle === 2 ? 2.45 : vehicle === 1 ? 1.25 : .9;
+    if (typeof cityTraffic9 !== 'undefined' && cityTraffic9 && cityTraffic9.cars) {
+      for (const tc of cityTraffic9.cars) {
+        const dx = player.position.x - tc.g.position.x, dz = player.position.z - tc.g.position.z;
+        const d = Math.hypot(dx, dz), minD = pr + 1.75;
+        if (d < minD && d > 0.001 && Math.abs(player.position.y - tc.g.position.y) < 3) {
+          player.position.x = tc.g.position.x + (dx / d) * minD;
+          player.position.z = tc.g.position.z + (dz / d) * minD;
+        }
+      }
+    }
     for (const o of obstNear(player.position.x, player.position.z)) {
       if (o.top && player.position.y > o.top) continue;   // 高处放行(如进步之塔断口平台)
       if (o.bot && player.position.y < o.bot) continue;   // 低处放行(如天空之城下方海面)
@@ -15347,7 +15406,7 @@ function loop() {
   if (actx) spatialAudio9.update(actx, camera, player.position);
   cinematic9.update(dt, camera, Math.hypot(moveVx9, moveVz9), pMoving, modalOpen, typeof bokehPass !== 'undefined' ? bokehPass : null);
   weenie9.update(t, dt);
-  if (nearP9(UNJ.x, UNJ.z, 420)) { cityTraffic9.update(dt, curDA); cityTowers9.update(t, curDA); }
+  if (nearP9(UNJ.x, UNJ.z, 420)) { cityTraffic9.update(dt, curDA, player.position); cityTowers9.update(t, curDA); }
   if (nearP9(ARRAKIS.x, ARRAKIS.z, 360)) arrakis9.update(t);
   oceanWhales9.update(t);
   if (nearP9(SKY.x, SKY.z, 360) || player.position.y > 90) skyCityFX9.update(t, dt);
