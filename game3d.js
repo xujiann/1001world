@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=28';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=29';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -3222,18 +3222,24 @@ sky.material.onBeforeCompile = sh9 => {
 sky.material.needsUpdate = true;
 /* 🌇 IBL:把物理天空烘成环境贴图喂给全部 Standard 材质(天光漫射+反射,昼夜随烘随变) */
 let pmrem9 = null, envRT9 = null, envScene9 = null, lastEnvDA9 = -9;
-let hdriRT9 = null;
+let hdriRT9 = null, hdriSunsetRT9 = null, hdriNightRT9 = null;
 if (!MOBILE) {
-  new RGBELoader().load('./assets/textures/env_day.hdr', tex => {
+  const rgbe9 = new RGBELoader();
+  const loadHdri9 = (file, cb) => rgbe9.load(file, tex => {
     if (!pmrem9) pmrem9 = new THREE.PMREMGenerator(renderer);
-    hdriRT9 = pmrem9.fromEquirectangular(tex);
+    const rt = pmrem9.fromEquirectangular(tex);
     tex.dispose();
-    if (sun.intensity >= 0.8) scene.environment = hdriRT9.texture;
+    cb(rt);
   }, undefined, () => {});
+  loadHdri9('./assets/textures/env_day.hdr', rt => { hdriRT9 = rt; if (sun.intensity >= 1.35) scene.environment = rt.texture; });
+  loadHdri9('./assets/textures/env_sunset.hdr', rt => { hdriSunsetRT9 = rt; });
+  loadHdri9('./assets/textures/env_night.hdr', rt => { hdriNightRT9 = rt; });
 }
 function bakeEnv9() {
   if (MOBILE) return;
-  if (hdriRT9 && sun.intensity >= 0.8) { scene.environment = hdriRT9.texture; return; }
+  if (sun.intensity >= 1.35 && hdriRT9) { scene.environment = hdriRT9.texture; return; }
+  if (sun.intensity >= 0.45 && hdriSunsetRT9) { scene.environment = hdriSunsetRT9.texture; return; }
+  if (sun.intensity < 0.45 && hdriNightRT9) { scene.environment = hdriNightRT9.texture; return; }
   if (!pmrem9) pmrem9 = new THREE.PMREMGenerator(renderer);
   if (!envScene9) envScene9 = new THREE.Scene();
   const old9 = envRT9;
@@ -12130,7 +12136,7 @@ $('btnImmerse9')?.addEventListener('click', () => {
 const weenie9 = buildWeenieLandmarks9(scene, heightMesh);
 const cityTraffic9 = new CityTraffic9(scene, UNJ.x, UNJ.z, Math.max(height(UNJ.x, UNJ.z), 7.2) + .18);
 const cityTowers9 = new CityTowersFX9(scene, UNJ.x, UNJ.z, Math.max(height(UNJ.x, UNJ.z), 7.2) + .18);
-buildInstancedCity9(scene, UNJ.x, UNJ.z, Math.max(height(UNJ.x, UNJ.z), 7.2) + .18, [{ x: 420, y: 7.8, z: 260, count: 16 }]);
+buildInstancedCity9(scene, UNJ.x, UNJ.z, Math.max(height(UNJ.x, UNJ.z), 7.2) + .18, [{ x: 420, y: 7.8, z: 260, count: 16 }], boxObs);
 const arrakis9 = buildArrakis9(scene, height, ARRAKIS.x, ARRAKIS.z, boxObs);
 const resSign9 = makeSign('ARRAKEEN RESIDENCY · 厄拉奇恩总督府', 6.4, '#2b1b12', '#ffd88a');
 resSign9.position.set(ARRAKIS.x - 56, height(ARRAKIS.x - 56, ARRAKIS.z + 39) + 7.2, ARRAKIS.z + 39);
@@ -14086,8 +14092,16 @@ function togglePhoto() {
   if (bokehPass) bokehPass.enabled = photoMode;   // 景深仅照片模式
   if (photoPass9) photoPass9.enabled = photoMode;   // 📷 镜头味仅照片模式
   btnSnap.style.display = photoMode ? '' : 'none';
+  let pg = $('photoGrid9');
+  if (!pg) {
+    pg = document.createElement('div');
+    pg.id = 'photoGrid9';
+    pg.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:18;display:none;background:linear-gradient(to right,transparent 33.2%,rgba(255,255,255,.16) 33.3%,transparent 33.4%,transparent 66.5%,rgba(255,255,255,.16) 66.6%,transparent 66.7%),linear-gradient(to bottom,transparent 33.2%,rgba(255,255,255,.16) 33.3%,transparent 33.4%,transparent 66.5%,rgba(255,255,255,.16) 66.6%,transparent 66.7%)';
+    document.body.appendChild(pg);
+  }
+  pg.style.display = photoMode ? 'block' : 'none';
   if (!photoMode) { renderer.domElement.style.filter = ''; photoFilter = 0; toast('已退出照片模式'); }
-  else toast(isTouch ? '📷 照片模式:景深虚化开启(🎞️ 换滤镜,再点 📷 退出)' : '📷 照片模式:景深虚化开启(F 切换滤镜,P 退出)');
+  else toast(isTouch ? '📷 照片模式:景深虚化 + 三分构图线开启' : '📷 照片模式:景深虚化 + 三分构图线开启(F 切换滤镜,P 退出)');
   syncMobMenu();
 }
 function nextFilter() {
@@ -16107,13 +16121,12 @@ function loop() {
       spray.position.y = 2 + k * 5;
     } else spray.material.opacity = 0;
   }
-  /* 飞毯航线(巴格达 → 收藏之岛) */
   if (b612Ast9 && (player.position.y > 160 || nearP9(B612.x, B612.z, 360))) b612Ast9.update(t);
   if (mars9 && (player.position.y > 160 || nearP9(MARS.x, MARS.z, 420))) mars9.update(t);
   if (shjUpgrade9 && nearP9(SHJ.x, SHJ.z, 320)) shjUpgrade9.update(t);
   if (typeof darwin9 !== 'undefined' && darwin9 && (nearP9(DARWIN.x, DARWIN.z, 320) || nearP9(-18, 28, 220))) darwin9.update(t, dt);
   if (typeof pbrMixers9 !== 'undefined') for (const mx of pbrMixers9) mx.update(dt);
-  if (typeof pbrRoam9 !== 'undefined' && pbrRoam9) pbrRoam9.update(t, dt);
+  if (typeof pbrRoam9 !== 'undefined' && pbrRoam9) pbrRoam9.update(t, dt, player.position, Math.max(0, 1 - curDA * 1.15), boxObs, discoverGlb9);
   if (typeof dgy9 !== 'undefined' && dgy9 && nearP9(DGY.x, DGY.z, 300)) dgy9.update(t);
   if (typeof ymy9 !== 'undefined' && ymy9 && nearP9(YMY.x, YMY.z, 320)) {
     ymy9.update(t, ymyZodiacGot9.size >= 12);
@@ -16852,6 +16865,14 @@ function natureStep9(dt9) {
   }
 }
 /* ---------- 岛屿分桶距离显隐(性能:远岛整组不渲染) ---------- */
+const glbCodex9 = new Set((PSTORE.getItem('w1001.glbCodex') || '').split(',').filter(Boolean));
+function discoverGlb9(id, label) {
+  if (glbCodex9.has(id)) return;
+  glbCodex9.add(id);
+  PSTORE.setItem('w1001.glbCodex', [...glbCodex9].join(','));
+  toast(`🔍 图鉴收录：${label} (${glbCodex9.size}/12)`);
+  if (typeof blip === 'function') blip(920);
+}
 const pbrMixers9 = [];
 const pbrRoam9 = !MOBILE ? upgradeScenePBR9(scene, pbrMixers9) : null;
 renderBigMap();

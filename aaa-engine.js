@@ -3601,7 +3601,7 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
     });
   });
 
-  // 为各岛屿加载真实骨骼动物与精细 .glb 生态/人文资产（含本地全部未使用及新增模型）
+  // 为各岛屿按距离懒加载真实骨骼动物与精细 .glb 生态/人文资产 + 夜间动态光源池 + 动物避障互动 + 图鉴发现
   const loader = new GLTFLoader();
   const dracoLoader = new DRACOLoader();
   dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
@@ -3610,41 +3610,33 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
   loader.setDRACOLoader(dracoLoader);
   const roamers = [];
   const windUniform9 = { value: 0 };
-  const placeAnimGLB = (file, spots, roamCfg = null) => {
-    loader.load(`./assets/models/${file}`, gltf => {
-      if (!gltf.scene) return;
-      spots.forEach(([x, y, z, sc, ry = 0], idx) => {
-        const m = SkeletonUtils.clone(gltf.scene);
-        m.scale.setScalar(sc);
-        m.position.set(x, y, z);
-        m.rotation.y = ry;
-        scene.add(m);
-        if (gltf.animations && gltf.animations.length) {
-          const clip = (roamCfg && roamCfg.animIdx !== undefined && gltf.animations[roamCfg.animIdx])
-            ? gltf.animations[roamCfg.animIdx]
-            : gltf.animations[0];
-          const mx = new THREE.AnimationMixer(m);
-          mx.clipAction(clip).startAt(idx * 0.4).play();
-          extraMixers.push(mx);
-        }
-        if (roamCfg) {
-          roamers.push({
-            m, cx: x, cz: z, baseY: y,
-            radius: roamCfg.radius,
-            speed: roamCfg.speed * (0.85 + (idx % 3) * 0.15),
-            angle: ry + idx * 1.3,
-            phase: idx * 2.1 + Math.random() * 2,
-            fly: !!roamCfg.fly,
-            yawOffset: roamCfg.yawOffset || 0
-          });
-        }
-      });
-    }, undefined, () => {});
+  const lazyQueue = [];
+  const codexSpots = [];
+
+  // 夜间动态 PointLight 光源池（自动吸附玩家附近最近的 6 盏路灯/灯笼）
+  const nightPool = Array.from({ length: 6 }, () => {
+    const pl = new THREE.PointLight(0xffb454, 0, 28, 1.6);
+    scene.add(pl);
+    return pl;
+  });
+  const lampSpots = [
+    [1246, 10.6, -618], [1254, 10.6, -618], [-154, 10.8, -1470], [-166, 10.8, -1470],
+    [350 - 72, 11.5, 620], [350 - 32, 11.5, 620], [350 + 32, 11.5, 620], [350 + 72, 11.5, 620],
+    [350, 11.5, 620 - 52], [350, 11.5, 620 + 52]
+  ];
+
+  const queueAnimGLB = (file, spots, roamCfg = null, codex = null) => {
+    lazyQueue.push({ file, spots, anim: true, roamCfg, codex, loaded: false });
   };
-  const placeStaticGLB = (file, spots, roamCfg = null) => {
-    loader.load(`./assets/models/${file}`, gltf => {
+  const queueStaticGLB = (file, spots, roamCfg = null, codex = null) => {
+    lazyQueue.push({ file, spots, anim: false, roamCfg, codex, loaded: false });
+  };
+
+  const spawnEntry = (entry) => {
+    entry.loaded = true;
+    loader.load(`./assets/models/${entry.file}`, gltf => {
       if (!gltf.scene) return;
-      if (/flower|plant|grass/i.test(file)) {
+      if (!entry.anim && /flower|plant|grass/i.test(entry.file)) {
         gltf.scene.traverse(ch => {
           if (ch.isMesh && ch.material && !ch.material._wind9) {
             const mat = ch.material.clone();
@@ -3664,79 +3656,140 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
           }
         });
       }
-      spots.forEach(([x, y, z, sc, ry = 0], idx) => {
-        const m = gltf.scene.clone(true);
+      entry.spots.forEach(([x, y, z, sc, ry = 0], idx) => {
+        const m = entry.anim ? SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
         m.scale.setScalar(sc);
         m.position.set(x, y, z);
         m.rotation.y = ry;
         scene.add(m);
-        if (roamCfg) {
+        if (entry.anim && gltf.animations && gltf.animations.length) {
+          const clip = (entry.roamCfg && entry.roamCfg.animIdx !== undefined && gltf.animations[entry.roamCfg.animIdx])
+            ? gltf.animations[entry.roamCfg.animIdx]
+            : gltf.animations[0];
+          const mx = new THREE.AnimationMixer(m);
+          mx.clipAction(clip).startAt(idx * 0.4).play();
+          extraMixers.push(mx);
+        }
+        if (entry.roamCfg) {
           roamers.push({
             m, cx: x, cz: z, baseY: y,
-            radius: roamCfg.radius,
-            speed: roamCfg.speed * (0.85 + (idx % 3) * 0.15),
-            angle: ry + idx * 1.7,
-            phase: idx * 1.9 + Math.random() * 2,
-            fly: false,
-            bob: roamCfg.bob || 0.06,
-            yawOffset: roamCfg.yawOffset || 0
+            radius: entry.roamCfg.radius,
+            speed: entry.roamCfg.speed * (0.85 + (idx % 3) * 0.15),
+            angle: ry + idx * 1.3,
+            phase: idx * 2.1 + Math.random() * 2,
+            fly: !!entry.roamCfg.fly,
+            bob: entry.roamCfg.bob || 0,
+            yawOffset: entry.roamCfg.yawOffset || 0
           });
+        }
+        if (entry.codex) {
+          codexSpots.push({ id: entry.codex.id, label: entry.codex.label, m, x, z });
         }
       });
     }, undefined, () => {});
   };
 
-  placeAnimGLB('Stork.glb', [[-160, 11, -1480, 0.028, 0], [1258, 12, -634, 0.025, 1.8], [-546, 18, -1034, 0.03, 3.6]], { radius: 18, speed: 4.2, fly: true });
-  placeAnimGLB('Flamingo.glb', [[-166, 10.5, -1485, 0.024, 0.5], [1244, 11.2, -628, 0.022, 2.1]], { radius: 15, speed: 3.6, fly: true });
-  placeAnimGLB('Fox.glb', [[1262, 7.4, -626, 0.028, -0.8], [-172, 7.6, -1476, 0.028, 1.1], [-550, 11.5, -1028, 0.03, 0.3]], { radius: 9, speed: 1.65, animIdx: 1 });
-  placeAnimGLB('Horse.glb', [[-140, 7.5, -1462, 0.018, 1.4], [420, 8.0, 260, 0.018, 0.6]], { radius: 12, speed: 2.3 });
-  placeAnimGLB('RobotExpressive.glb', [[-1635, 11.5, 1335, 0.65, 0.9]]);
+  queueAnimGLB('Stork.glb', [[-160, 11, -1480, 0.028, 0], [1258, 12, -634, 0.025, 1.8], [-546, 18, -1034, 0.03, 3.6]], { radius: 18, speed: 4.2, fly: true }, { id: 'stork', label: '白鹳仙鹤' });
+  queueAnimGLB('Flamingo.glb', [[-166, 10.5, -1485, 0.024, 0.5], [1244, 11.2, -628, 0.022, 2.1]], { radius: 15, speed: 3.6, fly: true }, { id: 'flamingo', label: '火烈鸟' });
+  queueAnimGLB('Fox.glb', [[1262, 7.4, -626, 0.028, -0.8], [-172, 7.6, -1476, 0.028, 1.1], [-550, 11.5, -1028, 0.03, 0.3]], { radius: 9, speed: 1.65, animIdx: 1 }, { id: 'fox', label: '灵狐' });
+  queueAnimGLB('Horse.glb', [[-140, 7.5, -1462, 0.018, 1.4], [420, 8.0, 260, 0.018, 0.6]], { radius: 12, speed: 2.3 }, { id: 'horse', label: '骏马' });
+  queueAnimGLB('RobotExpressive.glb', [[-1635, 11.5, 1335, 0.65, 0.9]], null, { id: 'robot', label: '智能机械体' });
 
-  placeStaticGLB('flower_blue.glb', [[1254, 7.2, -634, 1.2, 0], [1262, 7.2, -638, 1.2, 1.1], [-152, 7.5, -1420, 1.2, 2.2], [-168, 7.5, -1420, 1.2, 3.3]]);
-  placeStaticGLB('flower_white.glb', [[1248, 7.2, -632, 1.25, 0.4], [1258, 7.2, -624, 1.2, 1.9], [-156, 7.5, -1472, 1.25, 0.8], [-1478, 7.6, 648, 1.2, 1.5]]);
-  placeStaticGLB('flower_yellow.glb', [[1252, 7.2, -620, 1.25, 0.7], [1264, 7.2, -630, 1.2, 2.4], [-164, 7.5, -1474, 1.25, 1.3], [-1484, 7.6, 642, 1.2, 2.8]]);
-  placeStaticGLB('rock2.glb', [[-1492, 7.6, 650, 1.4, 0.5], [-1466, 7.8, 636, 1.2, 2.0], [1242, 7.4, -616, 1.3, 1.1], [-188, 7.6, -1495, 1.5, 0.3]]);
-  placeStaticGLB('rock3.glb', [[-1474, 7.5, 660, 1.3, 1.7], [1264, 7.5, -618, 1.25, 0.9], [-562, 11.2, -1042, 1.6, 2.5]]);
-  placeStaticGLB('Lantern.glb', [[1246, 7.3, -618, 0.22, 0], [1254, 7.3, -618, 0.22, 3.14], [-154, 7.5, -1470, 0.22, 0], [-166, 7.5, -1470, 0.22, 3.14]]);
-  placeStaticGLB('AntiqueCamera.glb', [[-1476, 7.9, 646, 0.16, 0.7]]);
-  placeStaticGLB('Nefertiti.glb', [[-130, 8.2, -1482, 0.12, -0.5]]);
-  placeStaticGLB('DamagedHelmet.glb', [[-1640, 12.5, 1340, 1.1, 0.4]]);
-  placeStaticGLB('Duck.glb', [[1250, 7.4, -630, 0.5, 0.8], [1256, 7.4, -634, 0.45, 2.3], [-158, 7.6, -1482, 0.55, 1.2]], { radius: 4.5, speed: 0.75, bob: 0.08, yawOffset: -Math.PI / 2 });
+  queueStaticGLB('flower_blue.glb', [[1254, 7.2, -634, 1.2, 0], [1262, 7.2, -638, 1.2, 1.1], [-152, 7.5, -1420, 1.2, 2.2], [-168, 7.5, -1420, 1.2, 3.3]]);
+  queueStaticGLB('flower_white.glb', [[1248, 7.2, -632, 1.25, 0.4], [1258, 7.2, -624, 1.2, 1.9], [-156, 7.5, -1472, 1.25, 0.8], [-1478, 7.6, 648, 1.2, 1.5]]);
+  queueStaticGLB('flower_yellow.glb', [[1252, 7.2, -620, 1.25, 0.7], [1264, 7.2, -630, 1.2, 2.4], [-164, 7.5, -1474, 1.25, 1.3], [-1484, 7.6, 642, 1.2, 2.8]]);
+  queueStaticGLB('rock2.glb', [[-1492, 7.6, 650, 1.4, 0.5], [-1466, 7.8, 636, 1.2, 2.0], [1242, 7.4, -616, 1.3, 1.1], [-188, 7.6, -1495, 1.5, 0.3]]);
+  queueStaticGLB('rock3.glb', [[-1474, 7.5, 660, 1.3, 1.7], [1264, 7.5, -618, 1.25, 0.9], [-562, 11.2, -1042, 1.6, 2.5]]);
+  queueStaticGLB('Lantern.glb', [[1246, 7.3, -618, 0.22, 0], [1254, 7.3, -618, 0.22, 3.14], [-154, 7.5, -1470, 0.22, 0], [-166, 7.5, -1470, 0.22, 3.14]]);
+  queueStaticGLB('AntiqueCamera.glb', [[-1476, 7.9, 646, 0.16, 0.7]], null, { id: 'camera', label: '贝格尔号复古相机' });
+  queueStaticGLB('Nefertiti.glb', [[-130, 8.2, -1482, 0.12, -0.5]], null, { id: 'nefertiti', label: '娜芙蒂蒂王后雕像' });
+  queueStaticGLB('DamagedHelmet.glb', [[-1640, 12.5, 1340, 1.1, 0.4]]);
+  queueStaticGLB('Duck.glb', [[1250, 7.4, -630, 0.5, 0.8], [1256, 7.4, -634, 0.45, 2.3], [-158, 7.6, -1482, 0.55, 1.2]], { radius: 4.5, speed: 0.75, bob: 0.08, yawOffset: -Math.PI / 2 }, { id: 'duck', label: '绿头水鸭' });
 
-  // 新增 14 个高逼真外部 .glb 资产（海洋鱼类、透光植物/茶器/玉龙、超跑、单车、飞船、雕像与动画NPC）
-  placeStaticGLB('BarramundiFish.glb', [[1252, 6.7, -632, 2.2, 0], [1258, 6.7, -636, 2.0, 1.8], [-162, 6.8, -1484, 2.5, 0.9], [-154, 6.8, -1476, 2.1, 2.6]], { radius: 6, speed: 1.4, bob: 0.12 });
-  placeStaticGLB('DiffuseTransmissionPlant.glb', [[1246, 7.2, -624, 1.4, 0.3], [1262, 7.2, -622, 1.3, 1.8], [-150, 7.5, -1474, 1.5, 0.9], [-1474, 7.7, 646, 1.4, 2.1]]);
-  placeStaticGLB('GlassVaseFlowers.glb', [[1250, 8.2, -620, 1.6, 0], [-160, 8.6, -1480, 1.7, 0.5]]);
-  placeStaticGLB('DiffuseTransmissionTeacup.glb', [[1254, 8.2, -628, 3.2, 0], [-164, 8.5, -1480, 3.2, 1.0]]);
-  placeStaticGLB('DragonAttenuation.glb', [[-160, 8.8, -1474, 0.55, 0], [1250, 8.6, -616, 0.5, 0.6], [-554, 12.2, -1034, 0.6, 1.2]]);
-  placeStaticGLB('tennyson-bust.glb', [[-134, 8.4, -1480, 0.08, -0.4], [-1482, 8.2, 642, 0.08, 0.5]]);
-  placeStaticGLB('venice_mask.glb', [[-128, 8.5, -1484, 0.7, -0.6]]);
-  placeStaticGLB('SheenChair.glb', [[-156, 7.6, -1476, 1.2, 0.8], [1248, 7.4, -626, 1.2, -0.5]]);
-  placeStaticGLB('ferrari.glb', [[410, 8.0, 250, 1.0, 0.4]], { radius: 22, speed: 4.5, yawOffset: Math.PI });
-  placeStaticGLB('CarbonFrameBike.glb', [[1238, 7.4, -624, 1.1, 0.5], [-145, 7.5, -1470, 1.1, 1.2]]);
-  placeAnimGLB('CesiumMilkTruck.glb', [[425, 8.0, 265, 0.55, 0]], { radius: 18, speed: 2.8 });
-  placeAnimGLB('PrimaryIonDrive.glb', [[-1638, 13.5, 1345, 0.85, 0.5]]);
-  placeStaticGLB('steampunk_camera.glb', [[-1474, 8.0, 648, 0.55, 0.9]]);
-  placeAnimGLB('Michelle.glb', [[-152, 7.6, -1472, 1.0, 0.3], [1255, 7.4, -625, 1.0, -0.6]], { radius: 8, speed: 1.2 });
+  queueStaticGLB('BarramundiFish.glb', [[1252, 6.7, -632, 2.2, 0], [1258, 6.7, -636, 2.0, 1.8], [-162, 6.8, -1484, 2.5, 0.9], [-154, 6.8, -1476, 2.1, 2.6]], { radius: 6, speed: 1.4, bob: 0.12 }, { id: 'fish', label: '澳洲肺鱼' });
+  queueStaticGLB('DiffuseTransmissionPlant.glb', [[1246, 7.2, -624, 1.4, 0.3], [1262, 7.2, -622, 1.3, 1.8], [-150, 7.5, -1474, 1.5, 0.9], [-1474, 7.7, 646, 1.4, 2.1]]);
+  queueStaticGLB('GlassVaseFlowers.glb', [[1250, 8.2, -620, 1.6, 0], [-160, 8.6, -1480, 1.7, 0.5]]);
+  queueStaticGLB('DiffuseTransmissionTeacup.glb', [[1254, 8.2, -628, 3.2, 0], [-164, 8.5, -1480, 3.2, 1.0]]);
+  queueStaticGLB('DragonAttenuation.glb', [[-160, 8.8, -1474, 0.55, 0], [1250, 8.6, -616, 0.5, 0.6], [-554, 12.2, -1034, 0.6, 1.2], [-1646, 12.5, 1342, 0.55, 0.3]], null, { id: 'dragon', label: '透光玉龙' });
+  queueStaticGLB('tennyson-bust.glb', [[-134, 8.4, -1480, 0.08, -0.4], [-1482, 8.2, 642, 0.08, 0.5]], null, { id: 'bust', label: '丁尼生大理石像' });
+  queueStaticGLB('venice_mask.glb', [[-128, 8.5, -1484, 0.7, -0.6]], null, { id: 'mask', label: '威尼斯金面具' });
+  queueStaticGLB('SheenChair.glb', [[-156, 7.6, -1476, 1.2, 0.8], [1248, 7.4, -626, 1.2, -0.5]]);
+  queueStaticGLB('ferrari.glb', [[410, 8.0, 250, 1.0, 0.4]], { radius: 22, speed: 4.5, yawOffset: Math.PI }, { id: 'ferrari', label: '法拉利超跑' });
+  queueStaticGLB('CarbonFrameBike.glb', [[1238, 7.4, -624, 1.1, 0.5], [-145, 7.5, -1470, 1.1, 1.2]]);
+  queueAnimGLB('CesiumMilkTruck.glb', [[425, 8.0, 265, 0.55, 0]], { radius: 18, speed: 2.8 });
+  queueAnimGLB('PrimaryIonDrive.glb', [[-1638, 13.5, 1345, 0.85, 0.5]], null, { id: 'ion', label: '离子引擎飞船' });
+  queueStaticGLB('steampunk_camera.glb', [[-1474, 8.0, 648, 0.55, 0.9]]);
+  queueAnimGLB('Michelle.glb', [[-152, 7.6, -1472, 1.0, 0.3], [1255, 7.4, -625, 1.0, -0.6]], { radius: 8, speed: 1.2 });
 
   // 3D Gaussian Splatting 局部实景奇观（圆明园金莲琉璃拱门 3DGS 点云雕塑）
-  (async () => {
-    try {
-      const GS3D = await import('https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.6/build/gaussian-splats-3d.module.js');
-      const gsViewer = new GS3D.DropInViewer({ sharedMemoryForWorkers: false, gpuAcceleratedSort: false, showLoadingUI: false });
-      await gsViewer.addSplatScene('./assets/splats/yuanmingyuan_relic.splat', {
-        position: [-150, 8.0, -1488],
-        scale: [1.35, 1.35, 1.35],
-        showLoadingUI: false
-      });
-      scene.add(gsViewer);
-    } catch (e) {}
-  })();
+  let gsLoaded = false;
+  let lastLazyCheck = -9, lastLightCheck = -9;
 
   return {
-    update(t, dt = 0.016) {
+    update(t, dt = 0.016, playerPos = null, nightAmt = 0, boxObs = null, onDiscover = null) {
       windUniform9.value = t;
       const step = Math.min(dt, 0.05);
+
+      // 1. 按玩家距离懒加载（460m 内触发，首帧立即加载当前所在岛屿）
+      if (t - lastLazyCheck > 0.65) {
+        lastLazyCheck = t;
+        const px = playerPos ? playerPos.x : 0, pz = playerPos ? playerPos.z : 0;
+        for (const entry of lazyQueue) {
+          if (entry.loaded) continue;
+          if (entry.spots.some(([x, , z]) => Math.hypot(x - px, z - pz) < 460)) {
+            spawnEntry(entry);
+          }
+        }
+        if (!gsLoaded && Math.hypot(-150 - px, -1488 - pz) < 360) {
+          gsLoaded = true;
+          (async () => {
+            try {
+              const GS3D = await import('https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.6/build/gaussian-splats-3d.module.js');
+              const gsViewer = new GS3D.DropInViewer({ sharedMemoryForWorkers: false, gpuAcceleratedSort: false, showLoadingUI: false });
+              await gsViewer.addSplatScene('./assets/splats/yuanmingyuan_relic.splat', {
+                position: [-150, 8.0, -1488],
+                scale: [1.35, 1.35, 1.35],
+                showLoadingUI: false
+              });
+              scene.add(gsViewer);
+            } catch (e) {}
+          })();
+        }
+      }
+
+      // 2. 夜间动态路灯/灯笼光源池（吸附最近 6 盏）
+      if (t - lastLightCheck > 0.5) {
+        lastLightCheck = t;
+        if (nightAmt > 0.15 && playerPos) {
+          const nearLamps = lampSpots
+            .map(([lx, ly, lz]) => ({ lx, ly, lz, d2: (lx - playerPos.x) ** 2 + (lz - playerPos.z) ** 2 }))
+            .filter(o => o.d2 < 8100)
+            .sort((a, b) => a.d2 - b.d2);
+          for (let i = 0; i < nightPool.length; i++) {
+            const o = nearLamps[i];
+            if (o) {
+              nightPool[i].position.set(o.lx, o.ly, o.lz);
+              nightPool[i].intensity = nightAmt * 2.4;
+            } else {
+              nightPool[i].intensity = 0;
+            }
+          }
+        } else {
+          for (const pl of nightPool) pl.intensity = 0;
+        }
+      }
+
+      // 3. 奇珍与生态图鉴近距发现
+      if (onDiscover && playerPos && codexSpots.length) {
+        for (const cs of codexSpots) {
+          const cx = cs.m ? cs.m.position.x : cs.x, cz = cs.m ? cs.m.position.z : cs.z;
+          if ((cx - playerPos.x) ** 2 + (cz - playerPos.z) ** 2 < 81) {
+            onDiscover(cs.id, cs.label);
+          }
+        }
+      }
+
+      // 4. 动物自主漫游 + 玩家近距互动惊避 + 建筑碰撞避障
       for (const r of roamers) {
         if (r.fly) {
           const w = r.speed / Math.max(4, r.radius);
@@ -3748,19 +3801,45 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
           if (dx * dx + dz * dz > 1e-6) r.m.rotation.y = Math.atan2(dx, dz) + r.yawOffset;
           r.m.rotation.z = Math.sin(a) * 0.16;
         } else {
-          const dx0 = r.cx - r.m.position.x, dz0 = r.cz - r.m.position.z;
-          const dist = Math.hypot(dx0, dz0);
-          if (dist > r.radius) {
-            const toCenter = Math.atan2(dx0, dz0);
-            let diff = toCenter - r.angle;
+          let spd = r.speed;
+          const pDist = playerPos ? Math.hypot(r.m.position.x - playerPos.x, r.m.position.z - playerPos.z) : 99;
+          if (!r.bob && pDist < 7.5 && pDist > 0.2) {
+            const flee = Math.atan2(r.m.position.x - playerPos.x, r.m.position.z - playerPos.z);
+            let diff = flee - r.angle;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
-            r.angle += diff * Math.min(1, step * 2.4);
+            r.angle += diff * Math.min(1, step * 5.0);
+            spd *= 1.75;
           } else {
-            r.angle += Math.sin(t * 0.65 + r.phase) * 0.75 * step;
+            const dx0 = r.cx - r.m.position.x, dz0 = r.cz - r.m.position.z;
+            const dist = Math.hypot(dx0, dz0);
+            if (dist > r.radius) {
+              const toCenter = Math.atan2(dx0, dz0);
+              let diff = toCenter - r.angle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              r.angle += diff * Math.min(1, step * 2.4);
+            } else {
+              r.angle += Math.sin(t * 0.65 + r.phase) * 0.75 * step;
+            }
           }
-          r.m.position.x += Math.sin(r.angle) * r.speed * step;
-          r.m.position.z += Math.cos(r.angle) * r.speed * step;
+          const nx = r.m.position.x + Math.sin(r.angle) * spd * step;
+          const nz = r.m.position.z + Math.cos(r.angle) * spd * step;
+          let blocked = false;
+          if (boxObs && !r.bob) {
+            for (let bi = 0; bi < boxObs.length; bi++) {
+              const b = boxObs[bi];
+              if (nx > b.x1 - 0.8 && nx < b.x2 + 0.8 && nz > b.z1 - 0.8 && nz < b.z2 + 0.8) {
+                blocked = true; break;
+              }
+            }
+          }
+          if (blocked) {
+            r.angle += Math.PI * 0.65;
+          } else {
+            r.m.position.x = nx;
+            r.m.position.z = nz;
+          }
           if (r.bob) r.m.position.y = r.baseY + Math.sin(t * 2.4 + r.phase) * r.bob;
           r.m.rotation.y = r.angle + r.yawOffset;
         }
@@ -3773,7 +3852,7 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
  * 模块化 .glb + InstancedMesh 模拟城市建筑群管线
  * 用 6 个 Kenney CC0 建筑/喷泉原型，通过 GPU InstancedMesh 批量渲染 80+ 栋城市街区建筑
  */
-export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = []) {
+export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = [], boxObs = null) {
   const loader = new GLTFLoader();
 
   const prototypes = [
@@ -3808,6 +3887,10 @@ export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = []) {
       const ry = Math.floor(rnd() * 4) * (Math.PI / 2);
       const tint = 0.88 + rnd() * 0.18;
       slots[idx].push({ x: cx + gx, y: yBase, z: cz + gz, sx: scXZ, sy: scY, sz: scXZ, ry, tint });
+      if (!isProp && boxObs) {
+        const hw = scXZ * 1.15;
+        boxObs.push({ x1: cx + gx - hw, z1: cz + gz - hw, x2: cx + gx + hw, z2: cz + gz + hw });
+      }
     }
   }
 
