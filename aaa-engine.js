@@ -83,30 +83,35 @@ export class RapierPhysics9 {
   }
   update(dt, playerPos, playerVelX, playerVelZ) {
     if (!this.ready || !this.world) return;
-    const stepDt = Math.min(dt, 0.033);
-    for (const b of this.bodies) {
-      const t = b.rb.translation();
-      const dx = t.x - playerPos.x, dz = t.z - playerPos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < b.r + 0.85 && Math.abs(t.y - playerPos.y) < 2.2) {
-        const nx = dist > 0.01 ? dx / dist : 1, nz = dist > 0.01 ? dz / dist : 0;
-        const speed = Math.hypot(playerVelX, playerVelZ);
-        const push = 0.28 + speed * 0.045;
-        b.rb.applyImpulse({ x: nx * push, y: 0.14 + speed * 0.012, z: nz * push }, true);
+    const stepDt = Math.min(Math.max(dt, 0), 0.033);
+    if (stepDt < 0.0005) return;
+    try {
+      for (const b of this.bodies) {
+        const t = b.rb.translation();
+        const dx = t.x - playerPos.x, dz = t.z - playerPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < b.r + 0.85 && Math.abs(t.y - playerPos.y) < 2.2) {
+          const nx = dist > 0.01 ? dx / dist : 1, nz = dist > 0.01 ? dz / dist : 0;
+          const speed = Math.hypot(playerVelX, playerVelZ);
+          const push = 0.28 + speed * 0.045;
+          b.rb.applyImpulse({ x: nx * push, y: 0.14 + speed * 0.012, z: nz * push }, true);
+        }
+        const gy = Math.max(this.heightFn(t.x, t.z), 0);
+        if (t.y < gy + b.r) {
+          const v = b.rb.linvel();
+          b.rb.setTranslation({ x: t.x, y: gy + b.r, z: t.z }, true);
+          if (v.y < 0) b.rb.setLinvel({ x: v.x * 0.92, y: -v.y * 0.35, z: v.z * 0.92 }, true);
+        }
       }
-      const gy = Math.max(this.heightFn(t.x, t.z), 0);
-      if (t.y < gy + b.r) {
-        const v = b.rb.linvel();
-        b.rb.setTranslation({ x: t.x, y: gy + b.r, z: t.z }, true);
-        if (v.y < 0) b.rb.setLinvel({ x: v.x * 0.92, y: -v.y * 0.35, z: v.z * 0.92 }, true);
+      this.world.timestep = stepDt;
+      this.world.step();
+      for (const b of this.bodies) {
+        const p = b.rb.translation(), q = b.rb.rotation();
+        b.mesh.position.set(p.x, p.y, p.z);
+        b.mesh.quaternion.set(q.x, q.y, q.z, q.w);
       }
-    }
-    this.world.timestep = stepDt;
-    this.world.step();
-    for (const b of this.bodies) {
-      const p = b.rb.translation(), q = b.rb.rotation();
-      b.mesh.position.set(p.x, p.y, p.z);
-      b.mesh.quaternion.set(q.x, q.y, q.z, q.w);
+    } catch (e) {
+      this.ready = false;
     }
   }
 }
@@ -3600,8 +3605,11 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
   const loader = new GLTFLoader();
   const dracoLoader = new DRACOLoader();
   dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+  dracoLoader.setDecoderConfig({ type: 'js' });
+  dracoLoader.setWorkerLimit(1);
   loader.setDRACOLoader(dracoLoader);
   const roamers = [];
+  const windUniform9 = { value: 0 };
   const placeAnimGLB = (file, spots, roamCfg = null) => {
     loader.load(`./assets/models/${file}`, gltf => {
       if (!gltf.scene) return;
@@ -3636,6 +3644,26 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
   const placeStaticGLB = (file, spots, roamCfg = null) => {
     loader.load(`./assets/models/${file}`, gltf => {
       if (!gltf.scene) return;
+      if (/flower|plant|grass/i.test(file)) {
+        gltf.scene.traverse(ch => {
+          if (ch.isMesh && ch.material && !ch.material._wind9) {
+            const mat = ch.material.clone();
+            mat._wind9 = true;
+            mat.onBeforeCompile = (sh) => {
+              sh.uniforms.uWindT = windUniform9;
+              sh.vertexShader = 'uniform float uWindT;\n' + sh.vertexShader.replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                float wH9 = max(0.0, transformed.y);
+                transformed.x += sin(uWindT * 1.9 + transformed.z * 2.0) * 0.045 * wH9;
+                transformed.z += cos(uWindT * 1.5 + transformed.x * 2.0) * 0.03 * wH9;`
+              );
+            };
+            mat.customProgramCacheKey = () => 'wind_sway_9';
+            ch.material = mat;
+          }
+        });
+      }
       spots.forEach(([x, y, z, sc, ry = 0], idx) => {
         const m = gltf.scene.clone(true);
         m.scale.setScalar(sc);
@@ -3707,6 +3735,7 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
 
   return {
     update(t, dt = 0.016) {
+      windUniform9.value = t;
       const step = Math.min(dt, 0.05);
       for (const r of roamers) {
         if (r.fly) {
@@ -3746,9 +3775,6 @@ export function upgradeScenePBR9(scene, extraMixers = []) {
  */
 export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = []) {
   const loader = new GLTFLoader();
-  const draco = new DRACOLoader();
-  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
-  loader.setDRACOLoader(draco);
 
   const prototypes = [
     'building-small-a.glb',
@@ -3756,7 +3782,10 @@ export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = []) {
     'building-small-c.glb',
     'building-small-d.glb',
     'building-garage.glb',
-    'pavement-fountain.glb'
+    'pavement-fountain.glb',
+    'road-straight-lightposts.glb',
+    'grass-trees-tall.glb',
+    'grass-trees.glb'
   ];
 
   // 生成规整城市街区格网，避开中心广场 (r < 24) 与 4 座主塔楼基底
@@ -3770,15 +3799,24 @@ export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = []) {
     for (const gz of grid) {
       if (Math.hypot(gx, gz) > 95) continue;
       if (avoid.some(([ax, az, ar]) => Math.hypot(gx - ax, gz - az) < ar)) continue;
-      const pIdx = Math.floor(rnd() * 5); // 0..4 为建筑，偶尔放置喷泉
-      const isFountain = rnd() < 0.08;
-      const idx = isFountain ? 5 : pIdx;
-      const scXZ = isFountain ? 3.2 : 3.0 + rnd() * 1.4;
-      const scY = isFountain ? 3.2 : scXZ * (0.9 + rnd() * 1.25);
+      const pIdx = Math.floor(rnd() * 5); // 0..4 为建筑，偶尔放置喷泉或街心树园
+      const rPick = rnd();
+      const idx = rPick < 0.08 ? 5 : (rPick < 0.22 ? (rnd() < 0.5 ? 7 : 8) : pIdx);
+      const isProp = idx >= 5;
+      const scXZ = isProp ? 3.2 : 3.0 + rnd() * 1.4;
+      const scY = isProp ? 3.2 : scXZ * (0.9 + rnd() * 1.25);
       const ry = Math.floor(rnd() * 4) * (Math.PI / 2);
       const tint = 0.88 + rnd() * 0.18;
       slots[idx].push({ x: cx + gx, y: yBase, z: cz + gz, sx: scXZ, sy: scY, sz: scXZ, ry, tint });
     }
+  }
+
+  // 沿十字主干道布置路灯杆与行道树 (road-straight-lightposts.glb / grass-trees-tall.glb)
+  for (const d of [-72, -52, -32, 32, 52, 72]) {
+    slots[6].push({ x: cx + d, y: yBase, z: cz, sx: 3.0, sy: 3.0, sz: 3.0, ry: 0, tint: 1 });
+    slots[6].push({ x: cx, y: yBase, z: cz + d, sx: 3.0, sy: 3.0, sz: 3.0, ry: Math.PI / 2, tint: 1 });
+    slots[7].push({ x: cx + d, y: yBase, z: cz + 12, sx: 2.8, sy: 3.0, sz: 2.8, ry: d * 0.3, tint: 0.96 });
+    slots[8].push({ x: cx - 12, y: yBase, z: cz + d, sx: 2.8, sy: 2.8, sz: 2.8, ry: d * 0.5, tint: 0.98 });
   }
 
   // 额外城市片区（如现代海岸/都会新区）

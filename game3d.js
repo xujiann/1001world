@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=24';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=28';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -12964,9 +12964,27 @@ function redistributeMist(cx, cz) {
 /* 🗾 OSM 真实街区 · 硬编码老岛四处 */
 {
   const C9 = { THREE, height, scene, cirObs, winMat9, mergeGeometries };
-  osmCity(C9, OSM_MOBT, MOB.x - 24, MOB.z, 34, [lam(0xb8a88c), lam(0x9a8a6e)]);     // 南塔开特镇(捕鲸港)
-  osmCity(C9, OSM_TRUMAN, TRU.x + 30, TRU.z, 32, [lam(0xf0e8da), lam(0xe6d8c4)]);   // Seaside(楚门的世界取景地)
-  osmCity(C9, OSM_DGYT, DGY.x - 28, DGY.z, -32, [lam(0x9a5a4a), lam(0x8a8478)]);    // 北京大观园
+  const osmBrickB9 = new THREE.TextureLoader().load('./assets/textures/brick_bump.jpg');
+  osmBrickB9.wrapS = osmBrickB9.wrapT = THREE.RepeatWrapping; osmBrickB9.repeat.set(3, 3);
+  const osmFacade9 = (hex, winHex = '#ffdf9e') => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#' + hex.toString(16).padStart(6, '0'); x.fillRect(0, 0, 128, 128);
+    x.fillStyle = 'rgba(0,0,0,0.12)';
+    for (let y = 0; y < 128; y += 16) x.fillRect(0, y, 128, 2);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      x.fillStyle = ((r * 3 + c) % 4 === 0) ? winHex : '#2a3440';
+      x.fillRect(c * 32 + 7, r * 32 + 6, 18, 20);
+      x.fillStyle = 'rgba(255,255,255,0.18)';
+      x.fillRect(c * 32 + 9, r * 32 + 8, 6, 16);
+    }
+    const tx = new THREE.CanvasTexture(cv);
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(2, 2); tx.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: tx, bumpMap: osmBrickB9, bumpScale: 0.04, roughness: 0.72, metalness: 0.12, envMapIntensity: 1.1 });
+  };
+  osmCity(C9, OSM_MOBT, MOB.x - 24, MOB.z, 34, [osmFacade9(0xb8a88c), osmFacade9(0x9a8a6e)]);     // 南塔开特镇(捕鲸港)
+  osmCity(C9, OSM_TRUMAN, TRU.x + 30, TRU.z, 32, [osmFacade9(0xf0e8da, '#ffe8b8'), osmFacade9(0xe6d8c4)]);   // Seaside(楚门的世界取景地)
+  osmCity(C9, OSM_DGYT, DGY.x - 28, DGY.z, -32, [osmFacade9(0x9a5a4a), osmFacade9(0x8a8478)]);    // 北京大观园
   { const lkm = new THREE.MeshPhongMaterial({ color: 0x2e6a72, shininess: 90, transparent: true, opacity: .88, side: THREE.DoubleSide });   // 沁芳湖真实水形 © OSM
     for (const ring of OSM_DGY_WATER) {
       const sh9 = new THREE.Shape(); ring.forEach(([px9, pz9], i9) => i9 ? sh9.lineTo(px9, -pz9) : sh9.moveTo(px9, -pz9));
