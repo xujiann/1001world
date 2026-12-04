@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import * as YUKA from 'yuka';
-import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, upgradeScenePBR9 } from './aaa-engine.js?v=31';
+import { AdaptivePerf9, RapierPhysics9, TrailEffects9, SpatialAudio9, applyHumanSlopeIK9, CinematicCamAndHud9, BiomeMoodSystem9, buildWeenieLandmarks9, ImmersiveMode9, CityTraffic9, CityTowersFX9, buildInstancedCity9, buildArrakis9, OceanWhales9, SkyCityFX9, CoastalBirds9, OceanMarineLife9, AirportSystems9, buildRealisticEagle9, buildDalianBridge9, buildBarracudaBayStadium9, buildAlexandriaLibrary9, buildSpaceAsteroidB612, buildSpaceRocket9, buildSpaceMars9, buildMainSphericalEarth9, buildSolarSystemAndMoon9, buildShanhaiUpgrade9, buildDarwinIsland9, buildDaguanGarden9, buildYuanmingyuan9, buildMonumentValley9, upgradeScenePBR9 } from './aaa-engine.js?v=32';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -172,6 +172,7 @@ const UNJ = { x: 350, z: 620, r: 115 };     // 未竟之都(人工几何岛:世�
 const ARRAKIS = { x: 1550, z: -100, r: 150 }; // 沙丘·厄拉科斯(Dune Arrakis 沙漠奇观岛)
 const DARWIN = { x: -1480, z: 620, r: 120 };   // 达尔文进化岛(加拉帕戈斯·小猎犬号)
 const YMY = { x: -160, z: -1480, r: 145 };     // 圆明园岛(万园之园·大水法·万花阵·十二生肖)
+const MONUMENT = { x: -1150, z: 1220, r: 130 }; // 纪念碑谷·野马荒原(红岩孤峰·163公路·野马群)
 const SUO = { x: 325, z: 220, r: 62 }; // 大连梭鱼湾足球场(主岛东南三面环海半岛)
 /* —— 海洋文学带:外环诸岛(数据驱动,内容见 NI_CONTENT)—— */
 const NISLES = [
@@ -323,6 +324,7 @@ function islandMask(x, z) {
   m = Math.max(m, isleM9(x, z, ARRAKIS.x, ARRAKIS.z, ARRAKIS.r, 2.1)); // 厄拉科斯·沙丘
   m = Math.max(m, isleM9(x, z, DARWIN.x, DARWIN.z, DARWIN.r, 1.9));   // 达尔文进化岛
   m = Math.max(m, isleM9(x, z, YMY.x, YMY.z, YMY.r, 1.85));          // 圆明园岛
+  m = Math.max(m, isleM9(x, z, MONUMENT.x, MONUMENT.z, MONUMENT.r, 1.9)); // 纪念碑谷·野马荒原
   m = Math.max(m, isleM9(x, z, SUO.x, SUO.z, SUO.r, 2.2)); // 梭鱼湾三面环海半岛
   for (const s of nislesNear(x, z)) { if (s.key === 'gunkan' || s.key === 'fogjail' || s.key === 'atl' || s.key === 'wg') continue; m = Math.max(m, (1 - Math.hypot(x - s.x, z - s.z) / s.r) * (s.mask || 1.8)); }  // 海洋文学带(空间索引)
   { const lx = x - 1520, lz = z - 460;   // 🗾 端岛:真实海岸线多边形(© OSM),军舰形轮廓
@@ -536,6 +538,7 @@ function height(x, z) {
   q(YMY.x, YMY.z, 118, 7.5);                                                                 // 圆明园台基
   q(YMY.x, YMY.z, 42, 0.8, .98);                                                             // 福海宽阔湖盆
   q(YMY.x, YMY.z, 10, 7.5, .98);                                                             // 蓬岛瑶台中央岛
+  q(MONUMENT.x, MONUMENT.z, 108, 7.6);                                                       // 纪念碑谷红岩荒原腹地
   q(YMY.x + 46, YMY.z - 46, 24, 10.5, .95);                                                  // 西洋楼高台
   q(YMY.x, YMY.z + 126, 15, 2.2, .95);                                                       // 圆明园南码头
   q(PUR.x, PUR.z, PUR.r, 3);                                                                 // 炼狱山·涤罪滩(环山基座)
@@ -2581,9 +2584,26 @@ function openJournal() {
         <div style="display:flex;gap:5px">${cd.sent ? '<span style="font-size:10.5px;color:#2c7a4b;padding:3px 2px">✅ 已寄出</span>' : `<button class="gBtn" data-sendc="${i9}" style="padding:3px 9px;font-size:11px">寄出</button>`}
         <a class="gBtn off" style="padding:3px 9px;font-size:11px;text-decoration:none" href="${cd.d}" download="postcard-${i9 + 1}.jpg">下载</a>${navigator.canShare ? `<button class="gBtn off" data-sharec="${i9}" style="padding:3px 9px;font-size:11px">分享</button>` : ''}</div>
       </div>`).reverse().join('')}</div>`;
-  const J_TABS = [['over', '🧭 总览'], ['log', '📜 日志'], ['pass', '🛂 护照'], ['cards', '💌 集邮册'], ['title', '🎖️ 称号'], ['star', '✨ 星图'], ['coll', '🏛️ 馆藏']];
+  const GLB_CODEX_LIST9 = [
+    ['stork', '白鹳仙鹤', '圆明园 / 大观园 / 山海经'], ['flamingo', '火烈鸟', '圆明园福海 / 大观园'],
+    ['fox', '灵狐', '大观园 / 圆明园 / 山海经'], ['horse', '骏马', '圆明园 / 草原'],
+    ['duck', '绿头水鸭', '大观园沁芳湖 / 圆明园'], ['fish', '澳洲肺鱼', '大观园 / 圆明园水下'],
+    ['dragon', '透光玉龙', '圆明园 / 大观园 / 沙丘'], ['nefertiti', '娜芙蒂蒂王后雕像', '圆明园西洋楼'],
+    ['camera', '贝格尔号复古相机', '达尔文进化岛'], ['bust', '丁尼生大理石像', '圆明园 / 达尔文岛'],
+    ['mask', '威尼斯金面具', '圆明园西洋楼'], ['ferrari', '法拉利超跑', '现代海岸 / 都会'],
+    ['ion', '离子引擎飞船', '厄拉科斯星穹驻地'], ['robot', '智能机械体', '厄拉科斯驻地']
+  ];
+  const glbHtml9 = `<div style="font-size:13px;color:#cbd6b8;margin-bottom:10px">已收录真实 3D 奇珍与生态：<b>${glbCodex9.size}</b> / ${GLB_CODEX_LIST9.length}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px">${GLB_CODEX_LIST9.map(([id, nm, loc]) => {
+      const got = glbCodex9.has(id);
+      return `<div style="padding:9px 11px;border-radius:9px;background:${got ? 'rgba(92,184,116,.14)' : 'rgba(255,255,255,.04)'};border:1px solid ${got ? 'rgba(120,220,140,.45)' : 'rgba(255,255,255,.1)'}">
+        <div style="font-weight:700;font-size:13px;color:${got ? '#d8f5df' : '#8f9886'}">${got ? '✅' : '🔒'} ${nm}</div>
+        <div style="font-size:11px;color:#99a38e;margin-top:3px">📍 ${loc}</div>
+      </div>`;
+    }).join('')}</div>`;
+  const J_TABS = [['over', '🧭 总览'], ['log', '📜 日志'], ['glb', '🦊 奇珍生态'], ['pass', '🛂 护照'], ['cards', '💌 集邮册'], ['title', '🎖️ 称号'], ['star', '✨ 星图'], ['coll', '🏛️ 馆藏']];
   const tabBar = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;position:sticky;top:0;z-index:2;padding:4px 0;background:inherit">${J_TABS.map(([id2, nm2]) => `<button data-jtab="${id2}" class="gBtn${journalTab === id2 ? '' : ' off'}" style="padding:6px 13px;font-size:12.5px">${nm2}</button>`).join('')}</div>`;
-  const J_CONTENT = { over: mHtml + qHtml, log: logHtml, pass: passHtml, cards: cardsHtml, title: titleHtml, star: chartHtml, coll: collHtml };
+  const J_CONTENT = { over: mHtml + qHtml, log: logHtml, glb: glbHtml9, pass: passHtml, cards: cardsHtml, title: titleHtml, star: chartHtml, coll: collHtml };
   list.innerHTML = tabBar + (J_CONTENT[journalTab] || '');
   $('journal').classList.remove('hidden'); modalOpen = true;
   const sc9 = list.querySelector('#starChart'); if (sc9) drawStarChart(sc9);
@@ -4556,14 +4576,14 @@ const lam = c => {
   let m9 = LAMC.get(c);
   if (!m9) {
     m9 = MOBILE ? new THREE.MeshLambertMaterial({ color: c }) : new THREE.MeshStandardMaterial({
-      color: c, roughness: .78, metalness: .03, envMapIntensity: .38,
+      color: c, roughness: .78, metalness: .04, envMapIntensity: .85,
       normalMap: ARCH_NRM9, normalScale: new THREE.Vector2(.28, .28)
     });
     LAMC.set(c, m9);
   }
   return m9;
 };
-const lamOwn = c => MOBILE ? new THREE.MeshLambertMaterial({ color: c }) : new THREE.MeshStandardMaterial({ color: c, roughness: .78, metalness: .03, envMapIntensity: .38 });   // 独享材质:会被 updateVisual 改色的网格专用
+const lamOwn = c => MOBILE ? new THREE.MeshLambertMaterial({ color: c }) : new THREE.MeshStandardMaterial({ color: c, roughness: .78, metalness: .04, envMapIntensity: .85 });   // 独享材质:会被 updateVisual 改色的网格专用
 const M = {
   wood: lam(0x8a6238),
   woodDark: lam(0x5e4023),
@@ -8691,6 +8711,7 @@ const WORLD_TOUR_STOPS9 = [
   { name: '鲸背国际机场 (A350 & 塔台)', x: 458, z: -40, dist: 34, pitch: 0.24 },
   { name: '山海经 · 异兽之野', x: SHJ.x, z: SHJ.z + 24, dist: 50, pitch: 0.25 },
   { name: '达尔文进化岛 · 小猎犬号', x: DARWIN.x, z: DARWIN.z + 24, dist: 46, pitch: 0.25 },
+  { name: '纪念碑谷 · 野马荒原', x: MONUMENT.x, z: MONUMENT.z + 24, dist: 38, pitch: 0.16 },
   { name: '灯塔屿', x: IS2.x, z: IS2.z + 24, dist: 42, pitch: 0.25 },
   { name: '中土 · 夏尔与末日火山', x: MID.x, z: MID.z + 30, dist: 52, pitch: 0.28 },
   { name: '霍格沃茨魔法城堡', x: HOG.x, z: HOG.z + 30, dist: 50, pitch: 0.26 },
@@ -10075,7 +10096,7 @@ const MAP_LABELS = [
   ['一千零一夜', ANH.x, ANH.z], ['鹦鹉螺锚地', NEM.x, NEM.z], ['B-612', B612.x, B612.z], ['侏罗纪公园', JUR.x, JUR.z],
   ['花果山', HGS.x, HGS.z], ['爱丽丝仙境', ALC.x, ALC.z], ['赤壁', CBI.x, CBI.z], ['兰若寺', LRS.x, LRS.z],
   ['梁山泊', LSP.x, LSP.z], ['风车原野', FCY.x, FCY.z], ['伊夫堡', YFB.x, YFB.z], ['绝望岛', RBX.x, RBX.z],
-  ['大观园', DGY.x, DGY.z], ['圆明园', YMY.x, YMY.z], ['炼狱山', PUR.x, PUR.z], ['未竟之都', UNJ.x, UNJ.z], ['厄拉科斯·沙丘', ARRAKIS.x, ARRAKIS.z], ['达尔文进化岛', DARWIN.x, DARWIN.z], ['塞壬海域⚠', SIR.x, SIR.z],
+  ['大观园', DGY.x, DGY.z], ['圆明园', YMY.x, YMY.z], ['炼狱山', PUR.x, PUR.z], ['未竟之都', UNJ.x, UNJ.z], ['厄拉科斯·沙丘', ARRAKIS.x, ARRAKIS.z], ['达尔文进化岛', DARWIN.x, DARWIN.z], ['纪念碑谷', MONUMENT.x, MONUMENT.z], ['塞壬海域⚠', SIR.x, SIR.z],
   ...NISLES.map(s => [NI_CONTENT[s.key].name, s.x, s.z]),
 ];
 function renderBigMap() {
@@ -11244,6 +11265,7 @@ const CHAINS9 = {
   ] },
 };
 const darwin9 = buildDarwinIsland9(scene, DARWIN, height);
+const monument9 = buildMonumentValley9(scene, height, MONUMENT.x, MONUMENT.z);
 {
   const dx = DARWIN.x, dz = DARWIN.z;
   addSpot(-18, 28, 'lore', 'fogg80', { r: 7 });
@@ -12557,6 +12579,7 @@ function surfaceGround9(x, z, curY) {
   const ph2 = pierHeight(x, z); if (ph2 != null && curY > ph2 - 1.6) g = Math.max(g, ph2);
   const sth = stadiumHeight(x, z); if (sth != null && curY > sth - 2.4) g = Math.max(g, sth);
   const uth = unjTowerHeight(x, z); if (uth != null && curY > uth - 2.4) g = Math.max(g, uth);
+  if (Math.hypot(x - UNJ.x, z - UNJ.z) < 42) g = Math.max(g, 7.38);   // 未竟之都广场甲板(防载具边缘下陷)
   const skh = skyHeight(x, z); if (skh != null && curY > skh - 2.4) g = Math.max(g, skh);
   const b6h = typeof b612Height9 === 'function' ? b612Height9(x, z) : null; if (b6h != null && curY > b6h - 3.5) g = Math.max(g, b6h);
   const mh9 = typeof marsHeight9 === 'function' ? marsHeight9(x, z) : null; if (mh9 != null && curY > mh9 - 3.5) g = Math.max(g, mh9);
@@ -15384,9 +15407,28 @@ function loop() {
         applyHumanSlopeIK9(playerHumanRig, player, heightMesh, pMoving, grounded, dt);
       }
     }
+  } else if (vehicle === 1 || vehicle === 3) {
+    animRest9(player, 1, t);
+    const L9 = player.userData.limbs;
+    if (L9) { L9.armL.rotation.x = -0.88; L9.armR.rotation.x = -0.88; }
   } else if (restState9) animRest9(player, restState9, t);
   else if (swimNow9) animSwim(player, t * 6.5, diving ? 0 : swimStroke9);
   else animLimbs(player, pMoving ? walkPhase : t * 1.6, pMoving ? .5 : .06);
+  {
+    let vh = $('vehHud9');
+    if (vehicle > 0 && !photoMode) {
+      if (!vh) {
+        vh = document.createElement('div');
+        vh.id = 'vehHud9';
+        vh.style.cssText = 'position:fixed;right:16px;bottom:20px;z-index:24;padding:8px 14px;border-radius:12px;background:rgba(16,22,28,.78);border:1px solid rgba(255,215,106,.35);color:#f3ebd3;font:700 14px/1.2 system-ui,sans-serif;backdrop-filter:blur(8px);pointer-events:none';
+        document.body.appendChild(vh);
+      }
+      const spdKmh = Math.round(Math.hypot(moveVx9, moveVz9) * 3.6);
+      const icon9 = vehicle === 3 ? '🏎️' : vehicle === 2 ? '⛵' : '🚲';
+      vh.textContent = `${icon9} ${spdKmh} km/h`;
+      vh.style.display = 'block';
+    } else if (vh) vh.style.display = 'none';
+  }
   blob.position.set(player.position.x, Math.max(gh, 0) + .06, player.position.z);
   blob.material.opacity = (swimming || diving) ? 0 : .3;
 
@@ -16184,6 +16226,7 @@ function loop() {
   if (mars9 && (player.position.y > 160 || nearP9(MARS.x, MARS.z, 420))) mars9.update(t);
   if (shjUpgrade9 && nearP9(SHJ.x, SHJ.z, 320)) shjUpgrade9.update(t);
   if (typeof darwin9 !== 'undefined' && darwin9 && (nearP9(DARWIN.x, DARWIN.z, 320) || nearP9(-18, 28, 220))) darwin9.update(t, dt);
+  if (typeof monument9 !== 'undefined' && monument9 && nearP9(MONUMENT.x, MONUMENT.z, 340)) monument9.update(t, dt);
   if (typeof pbrMixers9 !== 'undefined') for (const mx of pbrMixers9) mx.update(dt);
   if (typeof pbrRoam9 !== 'undefined' && pbrRoam9) pbrRoam9.update(t, dt, player.position, Math.max(0, 1 - curDA * 1.15), boxObs, discoverGlb9);
   if (typeof dgy9 !== 'undefined' && dgy9 && nearP9(DGY.x, DGY.z, 300)) dgy9.update(t);

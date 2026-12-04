@@ -4025,3 +4025,172 @@ export function buildInstancedCity9(scene, cx, cz, yBase, extraZones = [], boxOb
     }, undefined, () => {});
   });
 }
+
+/**
+ * 纪念碑谷 · 野马荒原 (Monument Valley)
+ * 复刻红岩层状孤峰群、163号沙漠公路、干枯艾草灌木丛与 4 匹前景野马群 (Horse.glb)
+ */
+export function buildMonumentValley9(scene, heightFn, cx, cz) {
+  const grp = new THREE.Group();
+  const mMixers = [];
+  const safeH = (x, z, min = 7.6) => {
+    const v = typeof heightFn === 'function' ? heightFn(x, z) : min;
+    return Number.isFinite(v) ? Math.max(v, min) : min;
+  };
+  const baseH = safeH(cx, cz, 7.6);
+
+  // 1. 层状红砂岩纹理（水平沉积岩层带）
+  const stCv = document.createElement('canvas'); stCv.width = 256; stCv.height = 256;
+  const sctx = stCv.getContext('2d');
+  const strataCols = ['#9e4732', '#b85c3e', '#883929', '#c87c58', '#a4503a', '#783226', '#ba6a4b', '#93483a'];
+  for (let y = 0; y < 256; y += 6) {
+    sctx.fillStyle = strataCols[(y / 6) % strataCols.length];
+    sctx.fillRect(0, y, 256, 6);
+    sctx.fillStyle = 'rgba(255,220,190,0.08)';
+    sctx.fillRect(0, y, 256, 1);
+  }
+  const strataTex = new THREE.CanvasTexture(stCv);
+  strataTex.wrapS = strataTex.wrapT = THREE.RepeatWrapping;
+  strataTex.repeat.set(3, 2);
+  strataTex.colorSpace = THREE.SRGBColorSpace;
+
+  const mesaMat = new THREE.MeshStandardMaterial({ map: strataTex, roughness: 0.88, metalness: 0.04, envMapIntensity: 0.65 });
+  const talusMat = new THREE.MeshStandardMaterial({ color: 0x9c553f, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.5 });
+
+  // 2. 红土荒原地面覆盖盘（压住绿草基色，还原红岩荒原质感）
+  const desertCv = document.createElement('canvas'); desertCv.width = 256; desertCv.height = 256;
+  const dctx = desertCv.getContext('2d');
+  dctx.fillStyle = '#b46a49'; dctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) {
+    dctx.fillStyle = i % 3 === 0 ? 'rgba(130,62,36,0.22)' : (i % 3 === 1 ? 'rgba(218,162,120,0.18)' : 'rgba(95,70,56,0.15)');
+    dctx.fillRect((i * 73) % 256, (i * 137) % 256, 4, 3);
+  }
+  const desertTex = new THREE.CanvasTexture(desertCv);
+  desertTex.wrapS = desertTex.wrapT = THREE.RepeatWrapping; desertTex.repeat.set(16, 16);
+  desertTex.colorSpace = THREE.SRGBColorSpace;
+  const groundDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(116, 48),
+    new THREE.MeshStandardMaterial({ map: desertTex, roughness: 0.94, metalness: 0.02 })
+  );
+  groundDisc.rotation.x = -Math.PI / 2;
+  groundDisc.position.set(cx, baseH + 0.06, cz);
+  groundDisc.receiveShadow = true;
+  grp.add(groundDisc);
+
+  // 3. 纪念碑谷地平线孤峰群（左方台地、西手套峰三姐妹峰、东尖塔、右方巨型方山）
+  const addButte = (ox, oz, wTop, dTop, hTower, hTalus, rTalus, rotY = 0) => {
+    const bg = new THREE.Group();
+    const talus = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(wTop, dTop) * 0.65, rTalus, hTalus, 10), talusMat);
+    talus.position.y = hTalus * 0.5;
+    bg.add(talus);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(wTop, hTower, dTop), mesaMat);
+    tower.position.y = hTalus + hTower * 0.45;
+    tower.castShadow = true; tower.receiveShadow = true;
+    bg.add(tower);
+    bg.position.set(cx + ox, baseH, cz + oz);
+    bg.rotation.y = rotY;
+    grp.add(bg);
+  };
+  // 远景左台地 & 孤柱
+  addButte(-82, -78, 34, 16, 16, 11, 28, 0.25);
+  addButte(-44, -84, 7, 7, 15, 9, 13, 0.1);
+  // 中左“三姐妹/西手套”塔群
+  addButte(-18, -76, 8, 8, 26, 13, 16, 0.2);
+  addButte(-8, -74, 14, 9, 22, 13, 18, -0.1);
+  addButte(2, -77, 6, 7, 19, 12, 14, 0.35);
+  // 中右双尖塔
+  addButte(36, -78, 5, 5, 22, 12, 16, 0.15);
+  addButte(42, -79, 4, 4, 15, 11, 13, -0.2);
+  // 右侧巨型方山台地
+  addButte(78, -68, 36, 20, 27, 15, 32, -0.18);
+
+  // 4. 蜿蜒向远方的 163 号西部荒原公路
+  const roadPts = [
+    new THREE.Vector3(cx + 30, baseH + 0.14, cz + 38),
+    new THREE.Vector3(cx + 22, baseH + 0.14, cz + 14),
+    new THREE.Vector3(cx + 16, baseH + 0.14, cz - 14),
+    new THREE.Vector3(cx + 24, baseH + 0.14, cz - 46),
+    new THREE.Vector3(cx + 34, baseH + 0.14, cz - 72)
+  ];
+  const roadCurve = new THREE.CatmullRomCurve3(roadPts);
+  const roadGeo = new THREE.TubeGeometry(roadCurve, 44, 1.8, 4, false);
+  roadGeo.scale(1, 0.08, 1);
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x52545c, roughness: 0.85, metalness: 0.05 });
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.receiveShadow = true;
+  grp.add(roadMesh);
+
+  // 5. 前景灰褐色干枯艾草灌木丛 (280 簇 InstancedMesh)
+  const bushGeo = new THREE.DodecahedronGeometry(0.55, 0);
+  bushGeo.scale(1.3, 0.72, 1.3);
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0.0 });
+  const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 280);
+  const bDummy = new THREE.Object3D();
+  const bCol = new THREE.Color();
+  let bSeed = 771;
+  const brnd = () => { bSeed = (bSeed * 1664525 + 1013904223) >>> 0; return bSeed / 4294967296; };
+  for (let i = 0; i < 280; i++) {
+    const bx = cx - 44 + brnd() * 88;
+    const bz = cz + 4 + brnd() * 34;
+    const sc = 0.55 + brnd() * 0.95;
+    bDummy.position.set(bx, baseH + 0.2 * sc, bz);
+    bDummy.rotation.set(0, brnd() * Math.PI * 2, 0);
+    bDummy.scale.set(sc, sc * (0.7 + brnd() * 0.5), sc);
+    bDummy.updateMatrix();
+    bushInst.setMatrixAt(i, bDummy.matrix);
+    const v = 0.42 + brnd() * 0.18;
+    bCol.setRGB(v * 1.08, v * 0.98, v * 0.85);
+    bushInst.setColorAt(i, bCol);
+  }
+  bushInst.instanceMatrix.needsUpdate = true;
+  if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
+  grp.add(bushInst);
+
+  // 6. 前景 4 匹不同毛色的西部野马群 (Horse.glb)
+  const horses = [];
+  const hLoader = new GLTFLoader();
+  hLoader.load('./assets/models/Horse.glb', gltf => {
+    if (!gltf.scene) return;
+    const specs = [
+      { ox: -16, oz: 18, ry: 0.35, sc: 0.019, tint: 0x9c4d28 },  // 栗棕色野马
+      { ox: -5, oz: 16, ry: -0.15, sc: 0.020, tint: 0xb86635 },  // 红棕白面马
+      { ox: 4, oz: 19, ry: 0.08, sc: 0.017, tint: 0xe6dac6 },    // 浅奶白小马
+      { ox: 17, oz: 15, ry: -0.45, sc: 0.020, tint: 0x3b3532 }   // 黑白花斑骏马
+    ];
+    specs.forEach((sp, idx) => {
+      const hm = SkeletonUtils.clone(gltf.scene);
+      hm.scale.setScalar(sp.sc);
+      hm.position.set(cx + sp.ox, baseH + 0.08, cz + sp.oz);
+      hm.rotation.y = sp.ry;
+      hm.traverse(ch => {
+        if (ch.isMesh && ch.material) {
+          const m = ch.material.clone();
+          m.color.lerp(new THREE.Color(sp.tint), 0.72);
+          ch.material = m;
+        }
+      });
+      grp.add(hm);
+      if (gltf.animations && gltf.animations[0]) {
+        const mx = new THREE.AnimationMixer(hm);
+        const act = mx.clipAction(gltf.animations[0]);
+        act.timeScale = 0.45 + idx * 0.08;
+        act.startAt(idx * 0.5).play();
+        mMixers.push(mx);
+      }
+      horses.push({ m: hm, cx: cx + sp.ox, cz: cz + sp.oz, baseRy: sp.ry, ph: idx * 1.7 });
+    });
+  }, undefined, () => {});
+
+  scene.add(grp);
+  return {
+    grp,
+    update(t, dt = 0.016) {
+      for (const mx of mMixers) mx.update(dt);
+      for (const h of horses) {
+        h.m.position.x = h.cx + Math.sin(t * 0.25 + h.ph) * 1.8;
+        h.m.position.z = h.cz + Math.cos(t * 0.22 + h.ph) * 1.4;
+        h.m.rotation.y = h.baseRy + Math.sin(t * 0.35 + h.ph) * 0.28;
+      }
+    }
+  };
+}

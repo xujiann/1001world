@@ -7,20 +7,29 @@
 export const NET_URL = 'https://bxxfucrzjemnirltfavx.supabase.co';   // Supabase Project URL
 export const NET_KEY = 'sb_publishable_Nkiou2WFkw0ODGUQmWumIg_woWn2Ss6';   // anon/publishable key(公开安全,边界在 RLS)
 
-let sb9 = null, uid9 = null;
+let sb9 = null, uid9 = null, netDead9 = false;
 
 export const netOn = () => !!(NET_URL && NET_KEY);
 
 async function client9() {
-  if (!netOn()) return null;
+  if (!netOn() || netDead9) return null;
+  if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) return null;
   if (sb9) return sb9;
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  sb9 = createClient(NET_URL, NET_KEY);
-  const { data: s0 } = await sb9.auth.getSession();
-  if (!s0 || !s0.session) await sb9.auth.signInAnonymously();
-  const { data: u0 } = await sb9.auth.getUser();
-  uid9 = u0 && u0.user && u0.user.id;
-  return sb9;
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    sb9 = createClient(NET_URL, NET_KEY);
+    const { data: s0 } = await sb9.auth.getSession();
+    if (!s0 || !s0.session) {
+      const res = await sb9.auth.signInAnonymously();
+      if (res && res.error) { netDead9 = true; return null; }
+    }
+    const { data: u0 } = await sb9.auth.getUser();
+    uid9 = u0 && u0.user && u0.user.id;
+    return sb9;
+  } catch (e) {
+    netDead9 = true;
+    return null;
+  }
 }
 
 /* 发布/更新自己的岛(每人一行,upsert by owner_uid) */
